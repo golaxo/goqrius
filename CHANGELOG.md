@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.0.6](https://github.com/golaxo/goqrius/compare/v0.0.5...v0.0.6) (2026-12-11)
+
+
+### Features
+
+* adding policies ([#60](https://github.com/golaxo/goqrius/issues/60)) ([2be2df3](https://github.com/golaxo/goqrius/commit/2be2df325ab2c52e917ab6cd6e12634738f6fe49))
+
+
+### Bug Fixes
+
+* adding position to tokens ([#37](https://github.com/golaxo/goqrius/issues/37)) ([8d86775](https://github.com/golaxo/goqrius/commit/8d867752fa1b797d670d15282a7e8d30f12ebb77))
+
+
+### Miscellaneous Chores
+
+* release 0.0.6 ([a92325a](https://github.com/golaxo/goqrius/commit/a92325a936b2ef64cae9fd7674669e05f21129e1))
+
 ## [0.0.5](https://github.com/golaxo/goqrius/compare/v0.0.4...v0.0.5) (2025-12-14)
 
 
