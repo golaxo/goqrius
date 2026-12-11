@@ -57,6 +57,63 @@ Then it's expected to filter the following conditions:
 | `age le 18 or age gt 65`  |        :x:         | :white_check_mark: | :white_check_mark: |        :x:         |
 | `email eq null`           |        :x:         | :white_check_mark: |        :x:         | :white_check_mark: |
 
+## Policies
+
+Policies validate a parsed expression before it is used. `Validate` visits every node,
+collects all policy violations, and returns `nil` if there are none.
+
+The built-in policies are:
+
+- `AllowedKeys("name", "age")`: allow only the specified filter keys. An empty list rejects every filter key.
+- `NotAllowedKeys("password")`: reject the specified filter keys. An empty list allows every filter key.
+- `AllowAll()`: allow every node.
+
+Key matching is case-sensitive. A rejected key produces a `KeyNotAllowedError` containing
+the key and its position in the input.
+
+```go
+import (
+    "errors"
+    "fmt"
+
+    "github.com/golaxo/goqrius"
+)
+
+func validateFilter(input string) error {
+    expr, err := goqrius.Parse(input)
+    if err != nil {
+        return err
+    }
+
+    if err := goqrius.Validate(expr, goqrius.AllowedKeys("name", "age")); err != nil {
+        var keyErr goqrius.KeyNotAllowedError
+        if errors.As(err, &keyErr) {
+            fmt.Printf("Disallowed key %q at position %d\n", keyErr.Key, keyErr.Position)
+        }
+        return err
+    }
+    return nil
+}
+```
+
+Validation errors are returned as a `PolicyError`; use `errors.As` to access its
+`ValidationErrors` slice. `errors.Is` and `errors.As` also inspect the individual
+violations directly. If several violations match, `errors.As` returns the first.
+
+For custom rules, a `Policy` is a function that receives each expression node and
+returns an error when that node is not allowed. For example, to reject `not`:
+
+```go
+noNot := func(n goqrius.Expression) error {
+    if _, ok := n.(*goqrius.NotExpr); ok {
+        return errors.New("not is not allowed")
+    }
+    return nil
+}
+
+err := goqrius.Validate(expr, noNot)
+```
+
 ## 🔧 Implementations
 
 GoQrius is designed to be easily integrated into your REST API endpoints.
