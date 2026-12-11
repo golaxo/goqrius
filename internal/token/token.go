@@ -53,10 +53,11 @@ const (
 )
 
 type (
-	// Type is the type of a token.
+	// Type is the type of token.
 	Type string
 
 	// Token holds the actual type and its value.
+	//go:structinit
 	Token struct {
 		// Type of the token.
 		Type Type
