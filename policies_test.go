@@ -157,14 +157,18 @@ func TestValidate(t *testing.T) {
 				if got != nil {
 					t.Errorf("Validate() = %v, want nil", got)
 				}
+
 				return
 			}
+
 			var policyErr PolicyError
 			if !errors.As(got, &policyErr) {
 				t.Fatalf("Validate() error = %v (%T), want PolicyError", got, got)
 			}
+
+			//nolint:testcomments // bug
 			if diff := cmp.Diff(tt.want, policyErr.ValidationErrors); diff != "" {
-				t.Errorf("ValidationErrors mismatch (-want +got):\n%s", diff)
+				t.Errorf("Validate() ValidationErrors mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
@@ -203,10 +207,12 @@ func TestValidateCollectsPolicyErrors(t *testing.T) {
 			t.Parallel()
 
 			const input = "left eq 1 and not right eq 2"
+
 			expr, err := Parse(input)
 			if err != nil {
 				t.Fatalf("Parse(%q): %v", input, err)
 			}
+
 			got := Validate(expr, func(n Expression) error {
 				switch node := n.(type) {
 				case *AndExpr:
@@ -217,22 +223,27 @@ func TestValidateCollectsPolicyErrors(t *testing.T) {
 					if node.Value == "left" && tt.rejectLeft {
 						return leftErr
 					}
+
 					if node.Value == "right" && tt.rejectRight {
 						return rightErr
 					}
 				}
+
 				return nil
 			})
 			if len(tt.want) == 0 {
 				if got != nil {
 					t.Errorf("Validate() = %v, want nil", got)
 				}
+
 				return
 			}
+
 			var policyErr PolicyError
 			if !errors.As(got, &policyErr) {
 				t.Fatalf("Validate() error = %v (%T), want PolicyError", got, got)
 			}
+
 			if !slices.Equal(policyErr.ValidationErrors, tt.want) {
 				t.Errorf("ValidationErrors = %v, want original errors %v in order", policyErr.ValidationErrors, tt.want)
 			}
@@ -259,15 +270,18 @@ func TestPolicyErrorUnwrap(t *testing.T) {
 						return second
 					}
 				}
+
 				return nil
 			},
 			check: func(t *testing.T, err error) {
 				t.Helper()
+
 				for _, want := range []error{first, second} {
 					if !errors.Is(err, want) {
 						t.Errorf("errors.Is(%v, %v) = false, want true", err, want)
 					}
 				}
+
 				if errors.Is(err, errors.New("unrelated")) {
 					t.Errorf("errors.Is(%v, unrelated error) = true, want false", err)
 				}
@@ -277,10 +291,12 @@ func TestPolicyErrorUnwrap(t *testing.T) {
 			policy: AllowedKeys("name"),
 			check: func(t *testing.T, err error) {
 				t.Helper()
+
 				var keyErr KeyNotAllowedError
 				if !errors.As(err, &keyErr) {
 					t.Fatalf("errors.As(%v, *KeyNotAllowedError) = false, want true", err)
 				}
+
 				if want := (KeyNotAllowedError{Key: "age", Position: 14}); keyErr != want {
 					t.Errorf("key error = %+v, want %+v", keyErr, want)
 				}
@@ -293,14 +309,17 @@ func TestPolicyErrorUnwrap(t *testing.T) {
 			t.Parallel()
 
 			const input = "name eq 1 and age eq 2"
+
 			expr, err := Parse(input)
 			if err != nil {
 				t.Fatalf("Parse(%q): %v", input, err)
 			}
+
 			err = Validate(expr, tt.policy)
 			if err == nil {
 				t.Fatal("Validate() = nil, want policy violations")
 			}
+
 			tt.check(t, err)
 		})
 	}
@@ -339,7 +358,7 @@ func TestKeyPoliciesIgnoreNonFilterNodes(t *testing.T) {
 				return policy(n)
 			})
 			if got != nil {
-				t.Errorf("violations on non-filter nodes = %v, want none", got)
+				t.Errorf("Validate = %v, want none", got)
 			}
 
 			for _, nodeType := range []string{
