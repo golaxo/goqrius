@@ -5,16 +5,18 @@ import (
 	"slices"
 )
 
-var _ error = new(PolicyError)
-var _ error = new(KeyNotAllowedError)
+var (
+	_ error = new(PolicyError)
+	_ error = new(KeyNotAllowedError)
+)
 
 type (
 	// Policy is a function that takes a node and
-	// returns an error if the node is not allowed by the policy
+	// returns an error if the node is not allowed by the policy.
 	Policy func(n Expression) error
 
 	PolicyError struct {
-		violations []error
+		ValidationErrors []error
 	}
 
 	KeyNotAllowedError struct {
@@ -31,13 +33,16 @@ func Validate(n Expression, policy Policy) PolicyError {
 	var violations []error
 	// traverse the expression tree and apply the policy to each node
 	var traverse func(n Expression)
+
 	traverse = func(n Expression) {
 		if n == nil {
 			return
 		}
+
 		if err := policy(n); err != nil {
 			violations = append(violations, err)
 		}
+
 		switch node := n.(type) {
 		case *AndExpr:
 			traverse(node.Left)
@@ -59,7 +64,7 @@ func Validate(n Expression, policy Policy) PolicyError {
 
 	traverse(n)
 
-	return PolicyError{violations: violations}
+	return PolicyError{ValidationErrors: violations}
 }
 
 // AllowAll returns a policy that allows all nodes.
@@ -70,43 +75,47 @@ func AllowAll() Policy {
 }
 
 // AllowedKeys returns a policy that allows only the specified keys in filter expressions.
-func AllowedKeys(keys []string) Policy {
+func AllowedKeys(keys ...string) Policy {
 	return func(n Expression) error {
 		fe, ok := n.(*FilterExpr)
 		if !ok {
 			return nil
 		}
+
 		if !slices.Contains(keys, fe.Left.Value) {
 			return KeyNotAllowedError{
 				Key:      fe.Left.Value,
 				Position: fe.Left.Position,
 			}
 		}
+
 		return nil
 	}
 }
 
 // NotAllowedKeys returns a policy that disallows the specified keys in filter expressions.
-func NotAllowedKeys(keys []string) Policy {
+func NotAllowedKeys(keys ...string) Policy {
 	return func(n Expression) error {
 		fe, ok := n.(*FilterExpr)
 		if !ok {
 			return nil
 		}
+
 		if slices.Contains(keys, fe.Left.Value) {
 			return KeyNotAllowedError{
 				Key:      fe.Left.Value,
 				Position: fe.Left.Position,
 			}
 		}
+
 		return nil
 	}
 }
 
 func (p PolicyError) Error() string {
-	return fmt.Sprintf("Policy violations: %+v", p.violations)
+	return fmt.Sprintf("Validation Errors: %+v", p.ValidationErrors)
 }
 
 func (k KeyNotAllowedError) Error() string {
-	return fmt.Sprintf("Key %s (at position %d) is not allowed", k.Key, k.Position)
+	return fmt.Sprintf("Key %q (at position %d) is not allowed", k.Key, k.Position)
 }
