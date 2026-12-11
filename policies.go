@@ -31,8 +31,8 @@ type (
 )
 
 // Validate traverses the expression tree and applies the policy to each node.
-// It returns a PolicyError if any node violates the policy.
-func Validate(n Expression, policy Policy) PolicyError {
+// It returns a PolicyError containing all violations, or nil if there are none.
+func Validate(n Expression, policy Policy) error {
 	var violations []error
 	// traverse the expression tree and apply the policy to each node
 	var traverse func(n Expression)
@@ -66,6 +66,10 @@ func Validate(n Expression, policy Policy) PolicyError {
 	}
 
 	traverse(n)
+
+	if len(violations) == 0 {
+		return nil
+	}
 
 	return PolicyError{ValidationErrors: violations}
 }

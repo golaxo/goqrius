@@ -1,6 +1,7 @@
 package goqrius
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -62,8 +63,8 @@ func TestValidateTraversal(t *testing.T) {
 				t.Errorf("visited nodes = %v, want %v", visited, tt.want)
 			}
 
-			if len(got.ValidationErrors) != 0 {
-				t.Errorf("ValidationErrors = %v, want none", got.ValidationErrors)
+			if got != nil {
+				t.Errorf("Validate() = %v, want nil", got)
 			}
 		})
 	}
@@ -152,8 +153,88 @@ func TestValidate(t *testing.T) {
 			}
 
 			got := Validate(expr, tt.policy)
-			if !cmp.Equal(got.ValidationErrors, tt.want) {
-				t.Errorf("ValidationErrors = %v, want %v", got.ValidationErrors, tt.want)
+			if len(tt.want) == 0 {
+				if got != nil {
+					t.Errorf("Validate() = %v, want nil", got)
+				}
+				return
+			}
+			var policyErr PolicyError
+			if !errors.As(got, &policyErr) {
+				t.Fatalf("Validate() error = %v (%T), want PolicyError", got, got)
+			}
+			if diff := cmp.Diff(tt.want, policyErr.ValidationErrors); diff != "" {
+				t.Errorf("ValidationErrors mismatch (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestValidateCollectsPolicyErrors(t *testing.T) {
+	t.Parallel()
+
+	rootErr := errors.New("root rejected")
+	leftErr := errors.New("left rejected")
+	rightErr := errors.New("right rejected")
+
+	tests := map[string]struct {
+		rejectRoot  bool
+		rejectLeft  bool
+		rejectRight bool
+		want        []error
+	}{
+		"no violations": {},
+		"parent and descendants": {
+			rejectRoot: true, rejectLeft: true, rejectRight: true,
+			want: []error{rootErr, leftErr, rightErr},
+		},
+		"descendants only": {
+			rejectLeft: true, rejectRight: true,
+			want: []error{leftErr, rightErr},
+		},
+		"right descendant only": {
+			rejectRight: true,
+			want:        []error{rightErr},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			const input = "left eq 1 and not right eq 2"
+			expr, err := Parse(input)
+			if err != nil {
+				t.Fatalf("Parse(%q): %v", input, err)
+			}
+			got := Validate(expr, func(n Expression) error {
+				switch node := n.(type) {
+				case *AndExpr:
+					if tt.rejectRoot {
+						return rootErr
+					}
+				case *Identifier:
+					if node.Value == "left" && tt.rejectLeft {
+						return leftErr
+					}
+					if node.Value == "right" && tt.rejectRight {
+						return rightErr
+					}
+				}
+				return nil
+			})
+			if len(tt.want) == 0 {
+				if got != nil {
+					t.Errorf("Validate() = %v, want nil", got)
+				}
+				return
+			}
+			var policyErr PolicyError
+			if !errors.As(got, &policyErr) {
+				t.Fatalf("Validate() error = %v (%T), want PolicyError", got, got)
+			}
+			if !slices.Equal(policyErr.ValidationErrors, tt.want) {
+				t.Errorf("ValidationErrors = %v, want original errors %v in order", policyErr.ValidationErrors, tt.want)
 			}
 		})
 	}
@@ -191,8 +272,8 @@ func TestKeyPoliciesIgnoreNonFilterNodes(t *testing.T) {
 
 				return policy(n)
 			})
-			if len(got.ValidationErrors) != 0 {
-				t.Errorf("violations on non-filter nodes = %v, want none", got.ValidationErrors)
+			if got != nil {
+				t.Errorf("violations on non-filter nodes = %v, want none", got)
 			}
 
 			for _, nodeType := range []string{
