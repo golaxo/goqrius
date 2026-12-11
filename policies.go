@@ -11,7 +11,7 @@ var _ error = new(KeyNotAllowedError)
 type (
 	// Policy is a function that takes a node and
 	// returns an error if the node is not allowed by the policy
-	Policy func(n Node) error
+	Policy func(n Expression) error
 
 	PolicyError struct {
 		violations []error
@@ -25,16 +25,53 @@ type (
 	}
 )
 
+// Validate traverses the expression tree and applies the policy to each node.
+// It returns a PolicyError if any node violates the policy.
+func Validate(n Expression, policy Policy) PolicyError {
+	var violations []error
+	// traverse the expression tree and apply the policy to each node
+	var traverse func(n Expression)
+	traverse = func(n Expression) {
+		if n == nil {
+			return
+		}
+		if err := policy(n); err != nil {
+			violations = append(violations, err)
+		}
+		switch node := n.(type) {
+		case *AndExpr:
+			traverse(node.Left)
+			traverse(node.Right)
+		case *OrExpr:
+			traverse(node.Left)
+			traverse(node.Right)
+		case *NotExpr:
+			traverse(node.Right)
+		case *FilterExpr:
+			traverse(node.Left)
+			traverse(node.Right)
+		case *Identifier, *IntegerLiteral, *Null, *StringLiteral:
+			// leaf nodes, do nothing
+		default:
+			panic(fmt.Sprintf("unknown node type: %T", n))
+		}
+	}
+
+	traverse(n)
+
+	return PolicyError{violations: violations}
+}
+
 // AllowAll returns a policy that allows all nodes.
 func AllowAll() Policy {
-	return func(n Node) error {
+	return func(n Expression) error {
 		return nil
 	}
 }
 
 // AllowedKeys returns a policy that allows only the specified keys in filter expressions.
 func AllowedKeys(keys []string) Policy {
-	return func(n Node) error {
+	return func(n Expression) error {
 		fe, ok := n.(*FilterExpr)
 		if !ok {
 			return nil
@@ -51,7 +88,7 @@ func AllowedKeys(keys []string) Policy {
 
 // NotAllowedKeys returns a policy that disallows the specified keys in filter expressions.
 func NotAllowedKeys(keys []string) Policy {
-	return func(n Node) error {
+	return func(n Expression) error {
 		fe, ok := n.(*FilterExpr)
 		if !ok {
 			return nil
