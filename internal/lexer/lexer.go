@@ -8,6 +8,8 @@ import (
 )
 
 // Lexer to parse the input.
+//
+//go:structinit
 type Lexer struct {
 	input string
 	// Current position in input (points to current char)
@@ -18,12 +20,12 @@ type Lexer struct {
 
 // New creates a new Lexer.
 func New(input string) *Lexer {
-	l := &Lexer{input: input}
-	// Initialize positions so that getChar works correctly
-	l.position = 0
-	l.readPosition = 0
-
-	return l
+	return &Lexer{
+		input: input,
+		// Initialize positions so that getChar works correctly
+		position:     0,
+		readPosition: 0,
+	}
 }
 
 // NextToken returns the next token parsed, or token.EOF if finished.
@@ -184,5 +186,9 @@ func isIdentChar(ch byte) bool {
 }
 
 func newTokenFromType(t token.Type, position int) token.Token {
-	return token.Token{Type: t, Literal: string(t), Position: position}
+	return token.Token{
+		Type:     t,
+		Literal:  string(t),
+		Position: position,
+	}
 }
