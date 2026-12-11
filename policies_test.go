@@ -240,6 +240,72 @@ func TestValidateCollectsPolicyErrors(t *testing.T) {
 	}
 }
 
+func TestPolicyErrorUnwrap(t *testing.T) {
+	t.Parallel()
+
+	first := errors.New("first violation")
+	second := errors.New("second violation")
+	tests := map[string]struct {
+		policy Policy
+		check  func(t *testing.T, err error)
+	}{
+		"finds individual errors": {
+			policy: func(n Expression) error {
+				if node, ok := n.(*Identifier); ok {
+					switch node.Value {
+					case "name":
+						return first
+					case "age":
+						return second
+					}
+				}
+				return nil
+			},
+			check: func(t *testing.T, err error) {
+				t.Helper()
+				for _, want := range []error{first, second} {
+					if !errors.Is(err, want) {
+						t.Errorf("errors.Is(%v, %v) = false, want true", err, want)
+					}
+				}
+				if errors.Is(err, errors.New("unrelated")) {
+					t.Errorf("errors.Is(%v, unrelated error) = true, want false", err)
+				}
+			},
+		},
+		"finds individual error type": {
+			policy: AllowedKeys("name"),
+			check: func(t *testing.T, err error) {
+				t.Helper()
+				var keyErr KeyNotAllowedError
+				if !errors.As(err, &keyErr) {
+					t.Fatalf("errors.As(%v, *KeyNotAllowedError) = false, want true", err)
+				}
+				if want := (KeyNotAllowedError{Key: "age", Position: 14}); keyErr != want {
+					t.Errorf("key error = %+v, want %+v", keyErr, want)
+				}
+			},
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			const input = "name eq 1 and age eq 2"
+			expr, err := Parse(input)
+			if err != nil {
+				t.Fatalf("Parse(%q): %v", input, err)
+			}
+			err = Validate(expr, tt.policy)
+			if err == nil {
+				t.Fatal("Validate() = nil, want policy violations")
+			}
+			tt.check(t, err)
+		})
+	}
+}
+
 func TestKeyPoliciesIgnoreNonFilterNodes(t *testing.T) {
 	t.Parallel()
 

@@ -124,6 +124,11 @@ func (p PolicyError) Error() string {
 	return fmt.Sprintf("Validation Errors: %+v", p.ValidationErrors)
 }
 
+// Unwrap returns the individual policy violations.
+func (p PolicyError) Unwrap() []error {
+	return p.ValidationErrors
+}
+
 // Error returns a string representation of the KeyNotAllowedError.
 func (k KeyNotAllowedError) Error() string {
 	return fmt.Sprintf("Key %q (at position %d) is not allowed", k.Key, k.Position)
