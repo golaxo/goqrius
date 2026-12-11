@@ -163,7 +163,7 @@ func TestValidate(t *testing.T) {
 
 			var policyErr PolicyError
 			if !errors.As(got, &policyErr) {
-				t.Fatalf("Validate() error = %v (%T), want PolicyError", got, got)
+				t.Fatalf("Validate() = %v (%T), want PolicyError", got, got)
 			}
 
 			//nolint:testcomments // bug
