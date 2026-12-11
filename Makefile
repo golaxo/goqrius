@@ -18,7 +18,10 @@ test: ## Run unit tests, alias: t
 	go test --cover -timeout=300s -parallel=16 ./...
 .PHONY: t test
 
-lint:
+fmt:
+	golangci-lint fmt
+
+lint: fmt
 	golangci-lint custom -vv
 	./custom-gcl run --fix ./...
 	codespell .

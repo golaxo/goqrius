@@ -4,7 +4,7 @@ import (
 	"fmt"
 )
 
-// FilterOperator is the type of a filter operator.
+// FilterOperator is the type of filter operator.
 type FilterOperator string
 
 const (
@@ -81,7 +81,8 @@ type (
 
 	// Identifier is the Expression to indicate the key of a filter clause, e.g. `name`.
 	Identifier struct {
-		Value string
+		Value    string
+		Position int
 	}
 
 	// IntegerLiteral is the Expression to indicate an int value of a filter clause, e.g. `1`.

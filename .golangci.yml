@@ -183,6 +183,7 @@ linters:
           # keep-sorted start
           - errcheck
           - funlen
+          - gocognit
           - goconst
           - godoclint
           - gosec

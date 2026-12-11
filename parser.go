@@ -118,7 +118,7 @@ func (p *parser) parseExpression(precedence int) Expression {
 
 	switch p.curToken.Type {
 	case token.Ident:
-		leftExp = &Identifier{Value: p.curToken.Literal}
+		leftExp = &Identifier{Value: p.curToken.Literal, Position: p.curToken.Position}
 	case token.Int:
 		// bare int is invalid as an expression, record error but continue
 		leftExp = &IntegerLiteral{Value: p.curToken.Literal}
@@ -228,7 +228,10 @@ func (p *parser) parseExpression(precedence int) Expression {
 
 			if ident == nil {
 				// fabricate to proceed
-				ident = &Identifier{Value: ""}
+				ident = &Identifier{
+					Value:    "",
+					Position: p.curToken.Position,
+				}
 			}
 
 			leftExp = &FilterExpr{Left: ident, Operator: FilterOperator(operator), Right: val}
