@@ -15,10 +15,13 @@ type (
 	// returns an error if the node is not allowed by the policy.
 	Policy func(n Expression) error
 
+	// PolicyError is an error that indicates a policy violation.
 	PolicyError struct {
 		ValidationErrors []error
 	}
 
+	// KeyNotAllowedError is an error that indicates a key in a filter expression
+	// is not allowed by the policy.
 	KeyNotAllowedError struct {
 		// Key of the policy that was violated
 		Key string
@@ -112,10 +115,12 @@ func NotAllowedKeys(keys ...string) Policy {
 	}
 }
 
+// Error returns a string representation of the PolicyError.
 func (p PolicyError) Error() string {
 	return fmt.Sprintf("Validation Errors: %+v", p.ValidationErrors)
 }
 
+// Error returns a string representation of the KeyNotAllowedError.
 func (k KeyNotAllowedError) Error() string {
 	return fmt.Sprintf("Key %q (at position %d) is not allowed", k.Key, k.Position)
 }
