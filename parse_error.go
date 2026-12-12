@@ -41,12 +41,9 @@ func (e *ParseError) Error() string {
 func newParseError(input string, err error) *ParseError {
 	parseErr := &ParseError{Message: err.Error()}
 
-	var (
-		errorList errList
-		list      errList
-	)
-	if errors.As(err, &list) {
-		errorList = list
+	var errorList errList
+	if !errors.As(err, &errorList) {
+		return parseErr
 	}
 
 	for _, item := range errorList {
