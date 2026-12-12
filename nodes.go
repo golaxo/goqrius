@@ -2,6 +2,7 @@ package goqrius
 
 import (
 	"fmt"
+	"strings"
 )
 
 // FilterOperator is the type of filter operator.
@@ -143,6 +144,6 @@ func (n *Null) expressionNode() {}
 func (n *Null) valueNode()      {}
 
 // String representation of the node.
-func (sl *StringLiteral) String() string  { return fmt.Sprintf("'%s'", sl.Value) }
+func (sl *StringLiteral) String() string  { return "'" + strings.ReplaceAll(sl.Value, "'", "''") + "'" }
 func (sl *StringLiteral) expressionNode() {}
 func (sl *StringLiteral) valueNode()      {}

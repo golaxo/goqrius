@@ -1,7 +1,10 @@
 {
 package goqrius
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 }
 
@@ -59,8 +62,8 @@ Integer <- [0-9]+ {
 	return &IntegerLiteral{Value: string(c.text)}, nil
 }
 
-String <- "'" (!"'" .)* "'" {
-	return &StringLiteral{Value: string(c.text[1:len(c.text)-1])}, nil
+String <- "'" ("''" / !"'" .)* "'" {
+	return &StringLiteral{Value: strings.ReplaceAll(string(c.text[1:len(c.text)-1]), "''", "'")}, nil
 }
 
 NullValue <- "null" !IdentifierContinue {

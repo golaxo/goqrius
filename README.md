@@ -120,6 +120,29 @@ The filter-expression grammar is defined in [`grammar.peg`](grammar.peg)
 and generates the parser used by `Parse`. Regenerate the parser after changing
 the PEG grammar with `go generate ./...`.
 
+String values are enclosed in single quotes. Double an apostrophe to include it
+in a value: `name eq 'O''Brien'` parses to the value `O'Brien`. Calling `String`
+on the expression escapes apostrophes in the same way.
+
+`Parse` does not impose resource limits. For untrusted filters, use
+`ParseWithLimits` and choose limits appropriate for the application:
+
+```go
+expr, err := goqrius.ParseWithLimits(filter, goqrius.ParseLimits{
+    MaxInputBytes:  4096,
+    MaxExpressions: 100000,
+})
+```
+
+Zero means unlimited for either limit. `MaxInputBytes` counts bytes;
+`MaxExpressions` counts parser operations, not AST nodes, and the number of
+operations required can change when the grammar changes. Exceeding either
+limit returns a `*ParseLimitError`. Limits apply only during parsing; callers
+should also bound downstream processing as appropriate.
+
+Syntax errors are returned as `*ParseError`, with a human-readable `Message`,
+byte `Offset`, and the underlying parser's `Expected` tokens.
+
 ## 🔧 Implementations
 
 GoQrius is designed to be easily integrated into your REST API endpoints.

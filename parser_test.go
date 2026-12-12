@@ -2,9 +2,9 @@ package goqrius
 
 import (
 	"errors"
-	"slices"
-	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestParseExpressions(t *testing.T) {
@@ -74,6 +74,10 @@ func TestParseExpressions(t *testing.T) {
 			input:          "name eq 'José'",
 			expectedString: "(name eq 'José')",
 		},
+		"escaped apostrophes": {
+			input:          "name eq 'O''Brien''s'",
+			expectedString: "(name eq 'O''Brien''s')",
+		},
 	}
 
 	for name, tt := range tests {
@@ -105,6 +109,7 @@ func TestParseRejectsUnterminatedStrings(t *testing.T) {
 		"unterminated single quote with unicode":     "name eq 'José",
 		"unterminated single quote with and":         "name eq 'John' and age eq '18",
 		"unterminated single quote with parentheses": "(name eq 'John)",
+		"unterminated escaped apostrophe":            "name eq 'O''",
 	}
 
 	for name, input := range tests {
@@ -115,7 +120,7 @@ func TestParseRejectsUnterminatedStrings(t *testing.T) {
 
 			var parseErr *ParseError
 			if !errors.As(err, &parseErr) {
-				t.Fatalf("Parse(%q) error = %v, want *ParseError", input, err)
+				t.Errorf("Parse(%q) error = %v, want *ParseError", input, err)
 			}
 		})
 	}
@@ -184,114 +189,143 @@ func TestParseErrors(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
-		input           string
-		column          int
-		offset          int
-		messageContains string
-		expected        []string
+		input string
+		want  ParseError
 	}{
 		"identifier cannot be a value": {
-			input:           "name eq value",
-			column:          9,
-			offset:          8,
-			messageContains: `"null"`,
-			expected:        []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			input: "name eq value",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message:  "unexpected character 'v'; expected a single quote, 'null', an integer",
+				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			},
 		},
 		"null cannot use ordering comparison": {
-			input:           "name gt null",
-			column:          1,
-			offset:          0,
-			messageContains: "'null' cannot be used with comparison operator",
+			input: "name gt null",
+			want: ParseError{
+				Column:  1,
+				Message: "'null' cannot be used with comparison operator",
+			},
 		},
 		"bare value is not an expression": {
-			input:    "null",
-			column:   5,
-			offset:   4,
-			expected: []string{"[A-Za-z0-9_.-]"},
+			input: "null",
+			want: ParseError{
+				Column: 5, Offset: 4,
+				Message:  "unexpected end of input",
+				Expected: []string{"[A-Za-z0-9_.-]"},
+			},
 		},
 		"grouped bare value is not an expression": {
-			input:    "(null)",
-			column:   6,
-			offset:   5,
-			expected: []string{"[A-Za-z0-9_.-]"},
+			input: "(null)",
+			want: ParseError{
+				Column: 6, Offset: 5,
+				Message:  "unexpected character ')'",
+				Expected: []string{"[A-Za-z0-9_.-]"},
+			},
 		},
 		"left side must be an identifier": {
-			input:    "1 gt 2",
-			column:   1,
-			offset:   0,
-			expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]", "EOF"},
+			input: "1 gt 2",
+			want: ParseError{
+				Column:   1,
+				Message:  "unexpected character '1'; expected '(', 'not', an identifier, end of input",
+				Expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]", "EOF"},
+			},
 		},
 		"string cannot be left side": {
-			input:    "'name' eq 'John'",
-			column:   1,
-			offset:   0,
-			expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]", "EOF"},
+			input: "'name' eq 'John'",
+			want: ParseError{
+				Column:   1,
+				Message:  `unexpected character '\''; expected '(', 'not', an identifier, end of input`,
+				Expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]", "EOF"},
+			},
 		},
 		"missing closing parenthesis": {
-			input:    "(name eq 1",
-			column:   11,
-			offset:   10,
-			expected: []string{`" "`, `")"`, `"and"`, `"or"`, "[0-9]"},
+			input: "(name eq 1",
+			want: ParseError{
+				Column: 11, Offset: 10,
+				Message:  "unexpected end of input; expected ')', a logical operator ('and' or 'or'), an integer",
+				Expected: []string{`" "`, `")"`, `"and"`, `"or"`, "[0-9]"},
+			},
 		},
 		"unexpected trailing token": {
-			input:    "name eq 1 @",
-			column:   11,
-			offset:   10,
-			expected: []string{`" "`, `"and"`, `"or"`, "EOF"},
+			input: "name eq 1 @",
+			want: ParseError{
+				Column: 11, Offset: 10,
+				Message:  "unexpected character '@'; expected a logical operator ('and' or 'or'), end of input",
+				Expected: []string{`" "`, `"and"`, `"or"`, "EOF"},
+			},
 		},
 		"unknown comparison operator": {
-			input:    "name is null",
-			column:   6,
-			offset:   5,
-			expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`},
+			input: "name is null",
+			want: ParseError{
+				Column: 6, Offset: 5,
+				Message:  "unexpected character 'i'; expected a comparison operator (eq, ne, gt, ge, lt, or le)",
+				Expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`},
+			},
 		},
 		"not cannot be used as comparison operator": {
-			input:    "name not null",
-			column:   6,
-			offset:   5,
-			expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`},
+			input: "name not null",
+			want: ParseError{
+				Column: 6, Offset: 5,
+				Message:  "unexpected character 'n'; expected a comparison operator (eq, ne, gt, ge, lt, or le)",
+				Expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`},
+			},
 		},
 		"missing comparison value": {
-			input:    "name eq",
-			column:   8,
-			offset:   7,
-			expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			input: "name eq",
+			want: ParseError{
+				Column: 8, Offset: 7,
+				Message:  "unexpected end of input; expected a single quote, 'null', an integer",
+				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			},
 		},
 		"not cannot negate a bare value": {
-			input:    "not null",
-			column:   9,
-			offset:   8,
-			expected: []string{"[A-Za-z0-9_.-]"},
+			input: "not null",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message:  "unexpected end of input",
+				Expected: []string{"[A-Za-z0-9_.-]"},
+			},
 		},
 		"comparison value cannot be an expression": {
-			input:    "name eq (not null)",
-			column:   9,
-			offset:   8,
-			expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			input: "name eq (not null)",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message:  "unexpected character '('; expected a single quote, 'null', an integer",
+				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			},
 		},
 		"illegal character inside identifier": {
-			input:    "n@me eq 'John'",
-			column:   2,
-			offset:   1,
-			expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`, "[A-Za-z0-9_.-]"},
+			input: "n@me eq 'John'",
+			want: ParseError{
+				Column: 2, Offset: 1,
+				Message:  "unexpected character '@'; expected a comparison operator (eq, ne, gt, ge, lt, or le)",
+				Expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`, "[A-Za-z0-9_.-]"},
+			},
 		},
 		"negative integers are unsupported": {
-			input:    "name eq -1",
-			column:   9,
-			offset:   8,
-			expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			input: "name eq -1",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message:  "unexpected character '-'; expected a single quote, 'null', an integer",
+				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			},
 		},
 		"missing right side after and": {
-			input:    "name eq 1 and",
-			column:   14,
-			offset:   13,
-			expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]"},
+			input: "name eq 1 and",
+			want: ParseError{
+				Column: 14, Offset: 13,
+				Message:  "unexpected end of input; expected '(', 'not', an identifier",
+				Expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]"},
+			},
 		},
 		"extra closing parenthesis": {
-			input:    "(name eq 1))",
-			column:   12,
-			offset:   11,
-			expected: []string{`" "`, `"and"`, `"or"`, "EOF"},
+			input: "(name eq 1))",
+			want: ParseError{
+				Column: 12, Offset: 11,
+				Message:  "unexpected character ')'; expected a logical operator ('and' or 'or'), end of input",
+				Expected: []string{`" "`, `"and"`, `"or"`, "EOF"},
+			},
 		},
 	}
 
@@ -309,19 +343,9 @@ func TestParseErrors(t *testing.T) {
 				t.Fatalf("error type = %T, want *ParseError", err)
 			}
 
-			if parseErr.Column != tt.column || parseErr.Offset != tt.offset {
-				t.Errorf(
-					"ParseError position = %d (%d), want %d (%d)",
-					parseErr.Column, parseErr.Offset, tt.column, tt.offset,
-				)
-			}
-
-			if tt.messageContains != "" && !strings.Contains(parseErr.Message, tt.messageContains) {
-				t.Errorf("ParseError.Message %q does not include %q", parseErr.Message, tt.messageContains)
-			}
-
-			if !slices.Equal(parseErr.Expected, tt.expected) {
-				t.Errorf("ParseError.Expected = %q, want %q", parseErr.Expected, tt.expected)
+			//nolint:testcomments // bug in testcomments
+			if diff := cmp.Diff(tt.want, *parseErr); diff != "" {
+				t.Errorf("ParseError mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
