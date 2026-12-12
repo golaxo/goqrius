@@ -203,23 +203,45 @@ func TestParseErrors(t *testing.T) {
 		"null cannot use ordering comparison": {
 			input: "name gt null",
 			want: ParseError{
-				Column:  1,
+				Column: 9, Offset: 8,
+				Message: "'null' cannot be used with comparison operator",
+			},
+		},
+		"null comparison in nested expression": {
+			input: "name eq 'José' and (age le null)",
+			want: ParseError{
+				Column: 28, Offset: 28,
+				Message: "'null' cannot be used with comparison operator",
+			},
+		},
+		"null ordering after spaces": {
+			input: "  age   ge   null",
+			want: ParseError{
+				Column: 14, Offset: 13,
 				Message: "'null' cannot be used with comparison operator",
 			},
 		},
 		"bare value is not an expression": {
 			input: "null",
 			want: ParseError{
-				Column: 5, Offset: 4,
-				Message:  "unexpected end of input",
+				Column:   1,
+				Message:  "'null' cannot be used as a standalone expression",
 				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
 		"grouped bare value is not an expression": {
 			input: "(null)",
 			want: ParseError{
-				Column: 6, Offset: 5,
-				Message:  "unexpected character ')'",
+				Column: 2, Offset: 1,
+				Message:  "'null' cannot be used as a standalone expression",
+				Expected: []string{"[A-Za-z0-9_.-]"},
+			},
+		},
+		"bare null with leading spaces": {
+			input: "  null ",
+			want: ParseError{
+				Column: 3, Offset: 2,
+				Message:  "'null' cannot be used as a standalone expression",
 				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
@@ -282,8 +304,8 @@ func TestParseErrors(t *testing.T) {
 		"not cannot negate a bare value": {
 			input: "not null",
 			want: ParseError{
-				Column: 9, Offset: 8,
-				Message:  "unexpected end of input",
+				Column: 5, Offset: 4,
+				Message:  "'null' cannot be used as a standalone expression",
 				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},

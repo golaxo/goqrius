@@ -43,7 +43,12 @@ Filter <- identifier:Identifier Spacing operator:ComparisonOperator Spacing valu
 		return nil, fmt.Errorf("comparison requires a value")
 	}
 	if _, isNull := value.(*Null); isNull && operator != "eq" && operator != "ne" {
-		return nil, fmt.Errorf("'null' cannot be used with comparison operator")
+		nullOffset := len(c.text) - len("null")
+		return nil, &ParseError{
+			Column:  c.pos.col + nullOffset,
+			Offset:  c.pos.offset + nullOffset,
+			Message: "'null' cannot be used with comparison operator",
+		}
 	}
 	return &FilterExpr{
 		Left:     &Identifier{Value: identifier.(string), Position: c.pos.offset},

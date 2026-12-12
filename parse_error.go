@@ -52,6 +52,10 @@ func newParseError(input string, err error) *ParseError {
 	for _, item := range errorList {
 		var generatedErr *parserError
 		if errors.As(item, &generatedErr) {
+			var positionedErr *ParseError
+			if errors.As(generatedErr.Inner, &positionedErr) {
+				return positionedErr
+			}
 			parseErr.Column = generatedErr.pos.col
 			parseErr.Offset = generatedErr.pos.offset
 			parseErr.Message = generatedErr.Inner.Error()
@@ -59,6 +63,11 @@ func newParseError(input string, err error) *ParseError {
 			parseErr.Expected = append([]string(nil), generatedErr.expected...)
 			if len(parseErr.Expected) > 0 {
 				parseErr.Message = syntaxErrorMessage(input, parseErr.Offset, parseErr.Expected)
+				if isBareNullFailure(input, parseErr.Offset, parseErr.Expected) {
+					parseErr.Column -= len("null")
+					parseErr.Offset -= len("null")
+					parseErr.Message = "'null' cannot be used as a standalone expression"
+				}
 			}
 
 			return parseErr
@@ -66,6 +75,20 @@ func newParseError(input string, err error) *ParseError {
 	}
 
 	return parseErr
+}
+
+func isBareNullFailure(input string, offset int, expected []string) bool {
+	if !slices.Equal(expected, []string{"[A-Za-z0-9_.-]"}) ||
+		offset < len("null") || offset > len(input) || input[offset-len("null"):offset] != "null" {
+		return false
+	}
+	start := offset - len("null")
+	isIdentifierChar := func(c byte) bool {
+		return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' ||
+			c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-'
+	}
+	return (start == 0 || !isIdentifierChar(input[start-1])) &&
+		(offset == len(input) || !isIdentifierChar(input[offset]))
 }
 
 func syntaxErrorMessage(input string, offset int, expected []string) string {

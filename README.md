@@ -85,7 +85,7 @@ func validateFilter(input string) error {
         return err
     }
 
-    if err := goqrius.Validate(expr, goqrius.AllowedKeys("name", "age")); err != nil {
+    if err := goqrius.Validate(expr, goqrius.AllowKeys("name", "age")); err != nil {
         var keyErr goqrius.KeyNotAllowedError
         if errors.As(err, &keyErr) {
             fmt.Printf("Disallowed key %q at position %d\n", keyErr.Key, keyErr.Position)
@@ -142,6 +142,10 @@ should also bound downstream processing as appropriate.
 
 Syntax errors are returned as `*ParseError`, with a human-readable `Message`,
 byte `Offset`, and the underlying parser's `Expected` tokens.
+
+Run parser benchmarks with `go test -run '^$' -bench '^BenchmarkParse$' -benchmem`.
+The reported `parser-exprs/op` metric counts parser operations for each input
+and can help calibrate `MaxExpressions`.
 
 ## 🔧 Implementations
 
