@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.0.7](https://github.com/golaxo/goqrius/compare/v0.0.6...v0.0.7) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* changing some names ([#62](https://github.com/golaxo/goqrius/issues/62))
+
+### Miscellaneous Chores
+
+* release 0.0.7 ([c16a13d](https://github.com/golaxo/goqrius/commit/c16a13d68e68e2a051c23bc7099c090508180c0e))
+
+
+### Code Refactoring
+
+* changing some names ([#62](https://github.com/golaxo/goqrius/issues/62)) ([dc94c4b](https://github.com/golaxo/goqrius/commit/dc94c4b26370105eafc00a830f8af28026d3a518))
+
 ## [0.0.6](https://github.com/golaxo/goqrius/compare/v0.0.5...v0.0.6) (2026-12-11)
 
 
