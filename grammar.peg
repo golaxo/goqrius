@@ -9,7 +9,7 @@ Input <- Spacing expression:OrExpr? Spacing !. {
 	return expression, nil
 }
 
-OrExpr <- first:AndExpr rest:(" "+ "or" !IdentifierContinue " "+ right:AndExpr { return right, nil })* {
+OrExpr <- first:AndExpr rest:(RequiredSpacing "or" !IdentifierContinue RequiredSpacing right:AndExpr { return right, nil })* {
 	expression := first
 	for _, right := range rest.([]any) {
 		expression = &OrExpr{Left: expression.(Expression), Right: right.(Expression)}
@@ -17,7 +17,7 @@ OrExpr <- first:AndExpr rest:(" "+ "or" !IdentifierContinue " "+ right:AndExpr {
 	return expression, nil
 }
 
-AndExpr <- first:NotExpr rest:(" "+ "and" !IdentifierContinue " "+ right:NotExpr { return right, nil })* {
+AndExpr <- first:NotExpr rest:(RequiredSpacing "and" !IdentifierContinue RequiredSpacing right:NotExpr { return right, nil })* {
 	expression := first
 	for _, right := range rest.([]any) {
 		expression = &AndExpr{Left: expression.(Expression), Right: right.(Expression)}
@@ -25,7 +25,7 @@ AndExpr <- first:NotExpr rest:(" "+ "and" !IdentifierContinue " "+ right:NotExpr
 	return expression, nil
 }
 
-NotExpr <- "not" !IdentifierContinue " "+ expression:NotExpr {
+NotExpr <- "not" !IdentifierContinue RequiredSpacing expression:NotExpr {
 	return &NotExpr{Right: expression.(Expression)}, nil
 } / Primary
 
@@ -35,7 +35,7 @@ Grouped <- "(" Spacing expression:OrExpr Spacing ")" {
 	return expression, nil
 }
 
-Filter <- identifier:Identifier " "+ operator:ComparisonOperator " "+ value:Value {
+Filter <- identifier:Identifier RequiredSpacing operator:ComparisonOperator RequiredSpacing value:Value {
 	if _, isNull := value.(*Null); isNull && operator != "eq" && operator != "ne" {
 		nullOffset := len(c.text) - len("null")
 		return nil, &ParseError{
@@ -77,3 +77,4 @@ Keyword <- ("null" / "and" / "or" / "not" / "eq" / "ne" / "gt" / "ge" / "lt" / "
 IdentifierStart <- [A-Za-z_]
 IdentifierContinue <- [A-Za-z0-9_.-]
 Spacing <- " "*
+RequiredSpacing <- " "+
