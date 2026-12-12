@@ -64,8 +64,8 @@ collects all policy violations, and returns `nil` if there are none.
 
 The built-in policies are:
 
-- `AllowedKeys("name", "age")`: allow only the specified filter keys. An empty list rejects every filter key.
-- `NotAllowedKeys("password")`: reject the specified filter keys. An empty list allows every filter key.
+- `AllowKeys("name", "age")`: allow only the specified filter keys. An empty list rejects every filter key.
+- `DenyKeys("password")`: reject the specified filter keys. An empty list allows every filter key.
 - `AllowAll()`: allow every node.
 
 Key matching is case-sensitive. A rejected key produces a `KeyNotAllowedError` containing

@@ -82,8 +82,8 @@ func AllowAll() Policy {
 	}
 }
 
-// AllowedKeys returns a policy that allows only the specified keys in filter expressions.
-func AllowedKeys(keys ...string) Policy {
+// AllowKeys returns a policy that allows only the specified keys in filter expressions.
+func AllowKeys(keys ...string) Policy {
 	return func(n Expression) error {
 		fe, ok := n.(*FilterExpr)
 		if !ok {
