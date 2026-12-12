@@ -30,3 +30,8 @@ jobs:
 
       - name: Test
         run: go test ./... -coverprofile=./cover.out -covermode=atomic -coverpkg=./...
+
+      - name: Check generated parser
+        run: |
+          go generate ./...
+          git diff --exit-code -- parser_generated.go

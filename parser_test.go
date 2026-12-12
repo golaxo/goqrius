@@ -62,9 +62,17 @@ func TestParseExpressions(t *testing.T) {
 			input:          "name eq null or not age ge 18",
 			expectedString: "((name eq null) or (not (age ge 18)))",
 		},
-		"identifier mixing characters and number, unterminated string": {
-			input:          "nam3 eq 'John",
+		"identifier mixing characters and number": {
+			input:          "nam3 eq 'John'",
 			expectedString: "(nam3 eq 'John')",
+		},
+		"empty string": {
+			input:          "name eq ''",
+			expectedString: "(name eq '')",
+		},
+		"unicode string": {
+			input:          "name eq 'José'",
+			expectedString: "(name eq 'José')",
 		},
 	}
 
@@ -83,6 +91,31 @@ func TestParseExpressions(t *testing.T) {
 
 			if got := e.String(); got != tt.expectedString {
 				t.Errorf("e.String() = %q, unexpected AST string: want %q", got, tt.expectedString)
+			}
+		})
+	}
+}
+
+func TestParseRejectsUnterminatedStrings(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"unterminated single quote":                  "name eq '",
+		"unterminated single quote with value":       "name eq 'John",
+		"unterminated single quote with unicode":     "name eq 'José",
+		"unterminated single quote with and":         "name eq 'John' and age eq '18",
+		"unterminated single quote with parentheses": "(name eq 'John)",
+	}
+
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := Parse(input)
+
+			var parseErr *ParseError
+			if !errors.As(err, &parseErr) {
+				t.Fatalf("Parse(%q) error = %v, want *ParseError", input, err)
 			}
 		})
 	}
