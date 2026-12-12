@@ -2,7 +2,7 @@
 package goqrius
 
 import (
-	"github.com/golaxo/goqrius/internal/lexer"
+	"fmt"
 )
 
 // Parse the input filter expression to a goqrius Expression.
@@ -12,16 +12,7 @@ func Parse(input string) (Expression, error) {
 		return nil, nil
 	}
 
-	l := lexer.New(input)
-	p := newParser(l)
-	e := p.parse()
-
-	var err error
-	if len(p.errors) > 0 {
-		err = ParseError{errors: p.errors}
-	}
-
-	return e, err
+	return parseGenerated(input)
 }
 
 // MustParse the input filter expression to a goqrius Expression.
@@ -33,4 +24,22 @@ func MustParse(input string) Expression {
 	}
 
 	return e
+}
+
+func parseGenerated(input string) (Expression, error) {
+	value, err := parseRaw("", []byte(input))
+	if err != nil {
+		return nil, err
+	}
+
+	if value == nil {
+		return nil, nil
+	}
+
+	expression, ok := value.(Expression)
+	if !ok {
+		return nil, fmt.Errorf("unexpected parser result %T", value)
+	}
+
+	return expression, nil
 }

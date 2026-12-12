@@ -11,7 +11,7 @@ A powerful `filter` query parameter implementation based on [Microsoft API Guide
 and [OData filter][odata-filter]
 for filtering and querying data with expressive syntax.
 
-> [!NOTE]  
+> [!NOTE]
 > This repository only contains the lexer-parser.
 >
 > To check the current data-layer implementations, check [Implementations](#-implementations).
@@ -114,13 +114,19 @@ noNot := func(n goqrius.Expression) error {
 err := goqrius.Validate(expr, noNot)
 ```
 
+## Grammar
+
+The filter-expression grammar is defined in [`grammar.peg`](grammar.peg)
+and generates the parser used by `Parse`. Regenerate the parser after changing
+the PEG grammar with `go generate ./...`.
+
 ## 🔧 Implementations
 
 GoQrius is designed to be easily integrated into your REST API endpoints.
 By using:
 
 ```go
-filter := "name eq 'John'" // e.g. value retrieved from a query parameter. 
+filter := "name eq 'John'" // e.g. value retrieved from a query parameter.
 e, err := goqrius.Parse(filter)
 if err != nil {
  ...

@@ -7,6 +7,9 @@ import (
 // FilterOperator is the type of filter operator.
 type FilterOperator string
 
+// NULL is the string representation of a null value in a filter expression.
+const NULL = "null"
+
 const (
 	// Eq is the equality operator.
 	Eq FilterOperator = "eq"
@@ -134,7 +137,7 @@ func (il *IntegerLiteral) expressionNode() {}
 func (il *IntegerLiteral) valueNode()      {}
 
 // String representation of the node.
-func (n *Null) String() string  { return "null" }
+func (n *Null) String() string  { return NULL }
 func (n *Null) expressionNode() {}
 func (n *Null) valueNode()      {}
 
