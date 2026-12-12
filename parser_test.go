@@ -191,6 +191,28 @@ func TestParseWhitespace(t *testing.T) {
 	}
 }
 
+func TestParseRequiresSpacesAroundOperators(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"no space after eq":   "name eq'John'",
+		"no space before eq":  "nameeq 'John'",
+		"no space after and":  "name eq 'John'and surname eq 'Doe'",
+		"no space before and": "name eq 'John' andsurname eq 'Doe'",
+		"no space after not":  "not(name eq 1)",
+	}
+
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if _, err := Parse(input); err == nil {
+				t.Errorf("Parse(%q) succeeded, want an error", input)
+			}
+		})
+	}
+}
+
 func TestParseRejectsNonSpaceWhitespace(t *testing.T) {
 	t.Parallel()
 
@@ -294,8 +316,8 @@ func TestParseErrors(t *testing.T) {
 			input: "(name eq 1",
 			want: ParseError{
 				Column: 11, Offset: 10,
-				Message:  "unexpected end of input; expected ')', a logical operator ('and' or 'or'), an integer",
-				Expected: []string{`" "`, `")"`, `"and"`, `"or"`, "[0-9]"},
+				Message:  "unexpected end of input; expected ')', an integer",
+				Expected: []string{`" "`, `")"`, "[0-9]"},
 			},
 		},
 		"unexpected trailing token": {
@@ -326,8 +348,8 @@ func TestParseErrors(t *testing.T) {
 			input: "name eq",
 			want: ParseError{
 				Column: 8, Offset: 7,
-				Message:  "unexpected end of input; expected a single quote, 'null', an integer",
-				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+				Message:  "unexpected end of input",
+				Expected: []string{`" "`},
 			},
 		},
 		"unterminated string": {
@@ -358,8 +380,8 @@ func TestParseErrors(t *testing.T) {
 			input: "n@me eq 'John'",
 			want: ParseError{
 				Column: 2, Offset: 1,
-				Message:  "unexpected character '@'; expected a comparison operator (eq, ne, gt, ge, lt, or le)",
-				Expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`, "[A-Za-z0-9_.-]"},
+				Message:  "unexpected character '@'",
+				Expected: []string{`" "`, "[A-Za-z0-9_.-]"},
 			},
 		},
 		"negative integers are unsupported": {
@@ -374,16 +396,16 @@ func TestParseErrors(t *testing.T) {
 			input: "name eq 1 and",
 			want: ParseError{
 				Column: 14, Offset: 13,
-				Message:  "unexpected end of input; expected '(', 'not', an identifier",
-				Expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]"},
+				Message:  "unexpected end of input",
+				Expected: []string{`" "`},
 			},
 		},
 		"extra closing parenthesis": {
 			input: "(name eq 1))",
 			want: ParseError{
 				Column: 12, Offset: 11,
-				Message:  "unexpected character ')'; expected a logical operator ('and' or 'or'), end of input",
-				Expected: []string{`" "`, `"and"`, `"or"`, "EOF"},
+				Message:  "unexpected character ')'; expected end of input",
+				Expected: []string{`" "`, "EOF"},
 			},
 		},
 	}

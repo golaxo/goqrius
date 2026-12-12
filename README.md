@@ -124,6 +124,11 @@ String values are enclosed in single quotes. Double an apostrophe to include it
 in a value: `name eq 'O''Brien'` parses to the value `O'Brien`. Calling `String`
 on the expression escapes apostrophes in the same way.
 
+At least one space must separate operators from adjacent tokens: comparison
+operators (`eq`, `ne`, `gt`, `ge`, `lt`, `le`) and binary logical operators
+(`and`, `or`) require spaces on both sides, while unary `not` requires a space
+after it.
+
 `Parse` does not impose resource limits. For untrusted filters, use
 `ParseWithLimits` and choose limits appropriate for the application:
 
