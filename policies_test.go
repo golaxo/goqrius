@@ -115,15 +115,15 @@ func TestValidate(t *testing.T) {
 		},
 		"disallowed keys no matches": {
 			input:  "name eq 'John' and age ge 18",
-			policy: NotAllowedKeys("secret"),
+			policy: DenyKeys("secret"),
 		},
 		"disallowed keys empty permits all": {
 			input:  "name eq null or age eq 1",
-			policy: NotAllowedKeys(),
+			policy: DenyKeys(),
 		},
 		"disallowed keys rejects matches": {
 			input:  "name eq null or age eq 1",
-			policy: NotAllowedKeys("name", "age"),
+			policy: DenyKeys("name", "age"),
 			want: []error{
 				KeyNotAllowedError{Key: "name", Position: 0},
 				KeyNotAllowedError{Key: "age", Position: 16},
@@ -131,11 +131,11 @@ func TestValidate(t *testing.T) {
 		},
 		"disallowed keys case sensitive": {
 			input:  "Name eq 1",
-			policy: NotAllowedKeys("name"),
+			policy: DenyKeys("name"),
 		},
 		"disallowed keys nested and repeated violations": {
 			input:  "name eq 1 or (not secret eq null and secret eq 'x')",
-			policy: NotAllowedKeys("secret"),
+			policy: DenyKeys("secret"),
 			want: []error{
 				KeyNotAllowedError{Key: "secret", Position: 18},
 				KeyNotAllowedError{Key: "secret", Position: 37},
@@ -331,7 +331,7 @@ func TestKeyPoliciesIgnoreNonFilterNodes(t *testing.T) {
 	policies := map[string]Policy{
 		"allow all":        AllowAll(),
 		"allowed keys":     AllowedKeys("name"),
-		"disallowed keys":  NotAllowedKeys("name"),
+		"disallowed keys":  DenyKeys("name"),
 		"empty allow list": AllowedKeys(),
 	}
 
