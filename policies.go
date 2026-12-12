@@ -32,6 +32,7 @@ type (
 
 // Validate traverses the expression tree and applies the policy to each node.
 // It returns a PolicyError containing all violations, or nil if there are none.
+// It does not stop after the first violation, but continues to check all nodes in the tree.
 func Validate(n Expression, policy Policy) error {
 	var violations []error
 	// traverse the expression tree and apply the policy to each node
@@ -81,8 +82,8 @@ func AllowAll() Policy {
 	}
 }
 
-// AllowedKeys returns a policy that allows only the specified keys in filter expressions.
-func AllowedKeys(keys ...string) Policy {
+// AllowKeys returns a policy that allows only the specified keys in filter expressions.
+func AllowKeys(keys ...string) Policy {
 	return func(n Expression) error {
 		fe, ok := n.(*FilterExpr)
 		if !ok {
@@ -100,8 +101,8 @@ func AllowedKeys(keys ...string) Policy {
 	}
 }
 
-// NotAllowedKeys returns a policy that disallows the specified keys in filter expressions.
-func NotAllowedKeys(keys ...string) Policy {
+// DenyKeys returns a policy that disallows the specified keys in filter expressions.
+func DenyKeys(keys ...string) Policy {
 	return func(n Expression) error {
 		fe, ok := n.(*FilterExpr)
 		if !ok {
