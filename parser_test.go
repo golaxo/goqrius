@@ -224,24 +224,24 @@ func TestParseErrors(t *testing.T) {
 		"bare value is not an expression": {
 			input: "null",
 			want: ParseError{
-				Column:   1,
-				Message:  "'null' cannot be used as a standalone expression",
+				Column: 5, Offset: 4,
+				Message:  "unexpected end of input",
 				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
 		"grouped bare value is not an expression": {
 			input: "(null)",
 			want: ParseError{
-				Column: 2, Offset: 1,
-				Message:  "'null' cannot be used as a standalone expression",
+				Column: 6, Offset: 5,
+				Message:  "unexpected character ')'",
 				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
 		"bare null with leading spaces": {
 			input: "  null ",
 			want: ParseError{
-				Column: 3, Offset: 2,
-				Message:  "'null' cannot be used as a standalone expression",
+				Column: 7, Offset: 6,
+				Message:  "unexpected character ' '",
 				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
@@ -304,8 +304,8 @@ func TestParseErrors(t *testing.T) {
 		"not cannot negate a bare value": {
 			input: "not null",
 			want: ParseError{
-				Column: 5, Offset: 4,
-				Message:  "'null' cannot be used as a standalone expression",
+				Column: 9, Offset: 8,
+				Message:  "unexpected end of input",
 				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},

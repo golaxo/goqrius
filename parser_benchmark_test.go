@@ -41,18 +41,22 @@ func BenchmarkParse(b *testing.B) {
 	for name, tt := range tests {
 		b.Run(name, func(b *testing.B) {
 			stats := Stats{}
-			_, err := parseRaw("", []byte(tt.input), Statistics(&stats, "no match"))
-			if (err != nil) != tt.wantErr {
-				b.Fatalf("parseRaw(%q) error = %v, want error %t", tt.input, err, tt.wantErr)
+
+			_, errRaw := parseRaw("", []byte(tt.input), Statistics(&stats, "no match"))
+			if (errRaw != nil) != tt.wantErr {
+				b.Fatalf("parseRaw(%q) error = %v, want error %t", tt.input, errRaw, tt.wantErr)
 			}
+
 			b.ReportAllocs()
 			b.SetBytes(int64(len(tt.input)))
+
 			for b.Loop() {
 				_, err := Parse(tt.input)
 				if (err != nil) != tt.wantErr {
 					b.Fatalf("Parse(%q) error = %v, want error %t", tt.input, err, tt.wantErr)
 				}
 			}
+
 			b.ReportMetric(float64(stats.ExprCnt), "parser-exprs/op")
 		})
 	}
