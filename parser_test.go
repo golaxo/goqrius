@@ -149,6 +149,35 @@ func TestMustParseEmptyInput(t *testing.T) {
 	}
 }
 
+func TestMustParse(t *testing.T) {
+	t.Parallel()
+
+	e := MustParse("name eq 'John'")
+	if e == nil || e.String() != "(name eq 'John')" {
+		t.Fatalf("MustParse() = %v, want (name eq 'John')", e)
+	}
+}
+
+func TestMustParseInvalidInput(t *testing.T) {
+	t.Parallel()
+
+	defer func() {
+		r := recover()
+
+		err, ok := r.(error)
+		if !ok {
+			t.Fatalf("MustParse() panic = %v, want *ParseError", r)
+		}
+
+		var parseErr *ParseError
+		if !errors.As(err, &parseErr) {
+			t.Fatalf("MustParse() panic = %v, want *ParseError", r)
+		}
+	}()
+
+	MustParse("name eq")
+}
+
 func TestParseWhitespace(t *testing.T) {
 	t.Parallel()
 
@@ -299,6 +328,14 @@ func TestParseErrors(t *testing.T) {
 				Column: 8, Offset: 7,
 				Message:  "unexpected end of input; expected a single quote, 'null', an integer",
 				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			},
+		},
+		"unterminated string": {
+			input: "name eq 'John",
+			want: ParseError{
+				Column: 14, Offset: 13,
+				Message:  "unexpected end of input; expected a single quote",
+				Expected: []string{`"'"`, `"''"`, "."},
 			},
 		},
 		"not cannot negate a bare value": {

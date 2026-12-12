@@ -9,34 +9,20 @@ import (
 func TestStringLiteralEscaping(t *testing.T) {
 	t.Parallel()
 
-	tests := map[string]struct {
-		input string
-	}{
-		"empty string": {
-			input: "",
-		},
-		"single quote": {
-			input: "'",
-		},
-		"double single quotes": {
-			input: "''",
-		},
-		"single quote in string": {
-			input: "O'Brien",
-		},
-		"quoted string": {
-			input: "'quoted'",
-		},
-		"unicode string": {
-			input: "José's",
-		},
+	tests := map[string]string{
+		"empty string":           "",
+		"single quote":           "'",
+		"double single quotes":   "''",
+		"single quote in string": "O'Brien",
+		"quoted string":          "'quoted'",
+		"unicode string":         "José's",
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			literal := &StringLiteral{Value: tt.input}
+			literal := &StringLiteral{Value: input}
 
 			e, err := Parse("name eq " + literal.String())
 			if err != nil {
@@ -44,8 +30,8 @@ func TestStringLiteralEscaping(t *testing.T) {
 			}
 
 			got := e.(*FilterExpr).Right.(*StringLiteral).Value
-			if got != tt.input {
-				t.Fatalf("decoded value = %q, want %q", got, tt.input)
+			if got != input {
+				t.Fatalf("decoded value = %q, want %q", got, input)
 			}
 
 			if e.String() != "(name eq "+literal.String()+")" {
@@ -104,58 +90,6 @@ func TestParseLimits(t *testing.T) {
 	var limitErr *ParseLimitError
 	if !errors.As(err, &limitErr) || limitErr.Limit != "parser expressions" {
 		t.Fatalf("got %v, want parser expression limit error", err)
-	}
-}
-
-func TestParseErrorMessages(t *testing.T) {
-	t.Parallel()
-
-	tests := map[string]struct {
-		input string
-		want  []string
-	}{
-		"using is instead of eq": {
-			input: "name is null",
-			want:  []string{"unexpected character 'i'", "comparison operator"},
-		},
-		"name eq": {
-			input: "name eq",
-			want:  []string{"unexpected end of input", "single quote", "integer", "'null'"},
-		},
-		"missing single quote at the end": {
-			input: "name eq 'John",
-			want:  []string{"unexpected end of input", "single quote"},
-		},
-		"missing end parenthesis": {
-			input: "(name eq 1",
-			want:  []string{"unexpected end of input", "')'"},
-		},
-		"wrong token after filter expression": {
-			input: "name eq 1 @",
-			want:  []string{"unexpected character '@'", "end of input"},
-		},
-		"using null with gt": {
-			input: "name gt null",
-			want:  []string{"'null' cannot be used with comparison operator"},
-		},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			_, err := Parse(tt.input)
-
-			var parseErr *ParseError
-			if !errors.As(err, &parseErr) {
-				t.Fatalf("got %v, want *ParseError", err)
-			}
-
-			for _, want := range tt.want {
-				if !strings.Contains(parseErr.Message, want) {
-					t.Errorf("message %q does not contain %q", parseErr.Message, want)
-				}
-			}
-		})
 	}
 }
 

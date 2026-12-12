@@ -1,10 +1,7 @@
 {
 package goqrius
 
-import (
-	"fmt"
-	"strings"
-)
+import "strings"
 
 }
 
@@ -39,9 +36,6 @@ Grouped <- "(" Spacing expression:OrExpr Spacing ")" {
 }
 
 Filter <- identifier:Identifier Spacing operator:ComparisonOperator Spacing value:Value {
-	if value == nil {
-		return nil, fmt.Errorf("comparison requires a value")
-	}
 	if _, isNull := value.(*Null); isNull && operator != "eq" && operator != "ne" {
 		nullOffset := len(c.text) - len("null")
 		return nil, &ParseError{
