@@ -10,6 +10,7 @@ type FilterOperator string
 // NULL is the string representation of a null value in a filter expression.
 const NULL = "null"
 
+// Filter operators, used by the external libraries to compare operators.
 const (
 	// Eq is the equality operator.
 	Eq FilterOperator = "eq"

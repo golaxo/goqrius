@@ -29,10 +29,11 @@ func MustParse(input string) Expression {
 func parseGenerated(input string) (Expression, error) {
 	value, err := parseRaw("", []byte(input))
 	if err != nil {
-		return nil, err
+		return nil, newParseError(err)
 	}
 
 	if value == nil {
+		//nolint:nilnil // cover above
 		return nil, nil
 	}
 
