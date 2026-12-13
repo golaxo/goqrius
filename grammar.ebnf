@@ -1,0 +1,16 @@
+# EBNF dialect accepted by modernc.org/egg.
+# The scanner skips ASCII spaces; required spaces and null comparisons are
+# checked when converting the generated syntax tree to the public AST.
+Input = [ OrExpr ] .
+OrExpr = AndExpr { "or" AndExpr } .
+AndExpr = NotExpr { "and" NotExpr } .
+NotExpr = "not" NotExpr | Primary .
+Primary = Filter | "(" OrExpr ")" .
+Filter = identifier Comparison Value .
+Comparison = "eq" | "ne" | "gt" | "ge" | "lt" | "le" .
+Value = integer | string | "null" .
+
+identifier = `[A-Za-z_][A-Za-z0-9_.-]*` .
+integer = `[0-9]+` .
+string = `'(('')|[^'])*'` .
+white_space = ` ` .

@@ -1,11 +1,6 @@
 // Package goqrius
 package goqrius
 
-import (
-	"errors"
-	"fmt"
-)
-
 // Parse the input filter expression to a goqrius Expression.
 func Parse(input string) (Expression, error) {
 	return ParseWithLimits(input, ParseLimits{})
@@ -16,9 +11,6 @@ func Parse(input string) (Expression, error) {
 type ParseLimits struct {
 	// MaxInputBytes limits the input length in bytes.
 	MaxInputBytes uint64
-	// MaxExpressions limits parser operations, not the number of AST nodes.
-	// Its required value depends on the grammar and may change between releases.
-	MaxExpressions uint64
 }
 
 // ParseWithLimits parses an expression with the specified resource limits.
@@ -32,7 +24,7 @@ func ParseWithLimits(input string, limits ParseLimits) (Expression, error) {
 		return nil, nil
 	}
 
-	return parseGenerated(input, limits)
+	return parseInput(input)
 }
 
 // MustParse the input filter expression to a goqrius Expression.
@@ -44,33 +36,4 @@ func MustParse(input string) Expression {
 	}
 
 	return e
-}
-
-func parseGenerated(input string, limits ParseLimits) (Expression, error) {
-	value, err := parseRaw("", []byte(input), MaxExpressions(limits.MaxExpressions))
-	if err != nil {
-		var list errList
-		if errors.As(err, &list) {
-			for _, item := range list {
-				var generatedErr *parserError
-				if errors.As(item, &generatedErr) && errors.Is(generatedErr.Inner, errMaxExprCnt) {
-					return nil, &ParseLimitError{Limit: "parser expressions", Max: limits.MaxExpressions}
-				}
-			}
-		}
-
-		return nil, newParseError(input, err)
-	}
-
-	if value == nil {
-		//nolint:nilnil // cover above
-		return nil, nil
-	}
-
-	expression, ok := value.(Expression)
-	if !ok {
-		return nil, fmt.Errorf("unexpected parser result %T", value)
-	}
-
-	return expression, nil
 }

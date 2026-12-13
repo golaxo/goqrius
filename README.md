@@ -116,9 +116,15 @@ err := goqrius.Validate(expr, noNot)
 
 ## Grammar
 
-The filter-expression grammar is defined in [`grammar.peg`](grammar.peg)
-and generates the parser used by `Parse`. Regenerate the parser after changing
-the PEG grammar with `go generate ./...`.
+The filter-expression grammar is defined in [`grammar.ebnf`](grammar.ebnf), using
+the [egg EBNF dialect][egg]. The lexer and parser in `parser_generated.go` are
+generated from this grammar. After changing it, run `go generate ./...` with
+Go 1.25 or newer and commit the regenerated file. `parser.go` converts the
+generated syntax tree to the public AST and checks required spaces and null
+comparisons.
+
+Identifiers and keywords are case-sensitive, identifiers are matched as whole
+tokens, and only ASCII spaces are accepted as spacing.
 
 String values are enclosed in single quotes. Double an apostrophe to include it
 in a value: `name eq 'O''Brien'` parses to the value `O'Brien`. Calling `String`
@@ -135,22 +141,18 @@ after it.
 ```go
 expr, err := goqrius.ParseWithLimits(filter, goqrius.ParseLimits{
     MaxInputBytes:  4096,
-    MaxExpressions: 100000,
 })
 ```
 
-Zero means unlimited for either limit. `MaxInputBytes` counts bytes;
-`MaxExpressions` counts parser operations, not AST nodes, and the number of
-operations required can change when the grammar changes. Exceeding either
-limit returns a `*ParseLimitError`. Limits apply only during parsing; callers
-should also bound downstream processing as appropriate.
+Zero means unlimited. `MaxInputBytes` counts bytes; exceeding the limit returns
+a `*ParseLimitError`. The previous `MaxExpressions` limit was removed because
+egg's predictive parser does not expose a parsing-work limit. Limit input bytes
+for untrusted filters and bound downstream processing as appropriate.
 
-Syntax errors are returned as `*ParseError`, with a human-readable `Message`,
-byte `Offset`, and the underlying parser's `Expected` tokens.
+Syntax errors are returned as `*ParseError`, with a human-readable `Message`
+and byte `Offset`. Error messages and positions can differ from earlier versions.
 
 Run parser benchmarks with `go test -run '^$' -bench '^BenchmarkParse$' -benchmem`.
-The reported `parser-exprs/op` metric counts parser operations for each input
-and can help calibrate `MaxExpressions`.
 
 ## 🔧 Implementations
 
@@ -173,4 +175,5 @@ The current data layers implementations for GoQrius are:
 - [GormGoQrius](https://github.com/golaxo/gormgoqrius)
 
 [api-guidelines]: https://github.com/microsoft/api-guidelines/blob/vNext/graph/Guidelines-deprecated.md#971-filter-operations
+[egg]: https://pkg.go.dev/modernc.org/egg
 [odata-filter]: https://www.odata.org/getting-started/basic-tutorial/#filter

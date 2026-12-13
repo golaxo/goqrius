@@ -46,20 +46,13 @@ func TestParseLimits(t *testing.T) {
 
 	const input = "name eq 'José'"
 
-	stats := Stats{}
-	if _, err := parseRaw("", []byte(input), Statistics(&stats, "no match")); err != nil {
-		t.Fatal(err)
-	}
-
 	tests := map[string]struct {
 		limits ParseLimits
 		limit  string
 	}{
-		"unlimited":                 {ParseLimits{}, ""},
-		"byte boundary":             {ParseLimits{MaxInputBytes: uint64(len(input))}, ""},
-		"byte limit exceeded":       {ParseLimits{MaxInputBytes: uint64(len(input) - 1)}, "input bytes"},
-		"expression boundary":       {ParseLimits{MaxExpressions: stats.ExprCnt}, ""},
-		"expression limit exceeded": {ParseLimits{MaxExpressions: stats.ExprCnt - 1}, "parser expressions"},
+		"unlimited":           {ParseLimits{}, ""},
+		"byte boundary":       {ParseLimits{MaxInputBytes: uint64(len(input))}, ""},
+		"byte limit exceeded": {ParseLimits{MaxInputBytes: uint64(len(input) - 1)}, "input bytes"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -80,17 +73,6 @@ func TestParseLimits(t *testing.T) {
 			}
 		})
 	}
-
-	// A limit error takes precedence even if a semantic error was already recorded.
-	_, err := ParseWithLimits(
-		"name gt null and "+strings.Repeat("x eq 1 and ", 50)+"x eq 1",
-		ParseLimits{MaxExpressions: 500},
-	)
-
-	var limitErr *ParseLimitError
-	if !errors.As(err, &limitErr) || limitErr.Limit != "parser expressions" {
-		t.Fatalf("got %v, want parser expression limit error", err)
-	}
 }
 
 func TestParseLongExpressions(t *testing.T) {
@@ -110,8 +92,8 @@ func TestParseLongExpressions(t *testing.T) {
 				t.Fatalf("Parse() = %v", err)
 			}
 
-			if _, err := ParseWithLimits(input, ParseLimits{MaxExpressions: 100}); err == nil {
-				t.Fatal("expected parser expression limit to reject long input")
+			if _, err := ParseWithLimits(input, ParseLimits{MaxInputBytes: 100}); err == nil {
+				t.Fatal("expected input byte limit to reject long input")
 			} else {
 				var limitErr *ParseLimitError
 				if !errors.As(err, &limitErr) {
@@ -131,7 +113,7 @@ func FuzzParse(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, input string) {
-		limits := ParseLimits{MaxInputBytes: 4096, MaxExpressions: 100000}
+		limits := ParseLimits{MaxInputBytes: 4096}
 
 		e, err := ParseWithLimits(input, limits)
 		if err != nil {
@@ -157,7 +139,7 @@ func FuzzParse(f *testing.F) {
 
 		formatted := e.String()
 
-		roundTrip, err := ParseWithLimits(formatted, ParseLimits{MaxInputBytes: 16384, MaxExpressions: 400000})
+		roundTrip, err := ParseWithLimits(formatted, ParseLimits{MaxInputBytes: 16384})
 		if err != nil {
 			t.Fatalf("Parse(%q) succeeded, but formatted expression %q failed: %v", input, formatted, err)
 		}
