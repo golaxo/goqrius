@@ -1,10 +1,10 @@
 package goqrius
 
 import (
+	"errors"
 	"testing"
 
-	"github.com/golaxo/goqrius/internal/lexer"
-	"github.com/golaxo/goqrius/internal/token"
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestParseExpressions(t *testing.T) {
@@ -63,8 +63,20 @@ func TestParseExpressions(t *testing.T) {
 			expectedString: "((name eq null) or (not (age ge 18)))",
 		},
 		"identifier mixing characters and number": {
-			input:          "nam3 eq 'John",
+			input:          "nam3 eq 'John'",
 			expectedString: "(nam3 eq 'John')",
+		},
+		"empty string": {
+			input:          "name eq ''",
+			expectedString: "(name eq '')",
+		},
+		"unicode string": {
+			input:          "name eq 'José'",
+			expectedString: "(name eq 'José')",
+		},
+		"escaped apostrophes": {
+			input:          "name eq 'O''Brien''s'",
+			expectedString: "(name eq 'O''Brien''s')",
 		},
 	}
 
@@ -72,41 +84,155 @@ func TestParseExpressions(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			expr, err := Parse(tt.input)
+			e, err := Parse(tt.input)
 			if err != nil {
-				t.Fatalf("err not expected; error=%v", err)
+				t.Fatalf("Parse(%q): %v", tt.input, err)
 			}
 
-			if expr == nil {
-				t.Fatalf("expected non-nil expression")
+			if e == nil {
+				t.Fatal("expected non-nil expression")
 			}
 
-			if got := expr.String(); got != tt.expectedString {
-				t.Fatalf("unexpected AST string. expected=%q got=%q", tt.expectedString, got)
+			if got := e.String(); got != tt.expectedString {
+				t.Errorf("e.String() = %q, unexpected AST string: want %q", got, tt.expectedString)
 			}
 		})
 	}
 }
 
-func TestEmptyInput(t *testing.T) {
+func TestParseRejectsUnterminatedStrings(t *testing.T) {
 	t.Parallel()
 
-	expr, err := Parse("")
-	if err != nil {
-		t.Fatalf("err not expected; error=%v", err)
+	tests := map[string]string{
+		"unterminated single quote":                  "name eq '",
+		"unterminated single quote with value":       "name eq 'John",
+		"unterminated single quote with unicode":     "name eq 'José",
+		"unterminated single quote with and":         "name eq 'John' and age eq '18",
+		"unterminated single quote with parentheses": "(name eq 'John)",
+		"unterminated escaped apostrophe":            "name eq 'O''",
 	}
 
-	if expr != nil {
-		t.Fatalf("expected nil expression")
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := Parse(input)
+
+			var parseErr *ParseError
+			if !errors.As(err, &parseErr) {
+				t.Errorf("Parse(%q) error = %v, want *ParseError", input, err)
+			}
+		})
+	}
+}
+
+func TestParseEmptyInput(t *testing.T) {
+	t.Parallel()
+
+	for _, input := range []string{"", " ", "  "} {
+		e, err := Parse(input)
+		if err != nil {
+			t.Fatalf("Parse(%q): %v", input, err)
+		}
+
+		if e != nil {
+			t.Errorf("Parse(%q) = %v, want nil", input, e)
+		}
 	}
 }
 
 func TestMustParseEmptyInput(t *testing.T) {
 	t.Parallel()
 
-	expr := MustParse("")
-	if expr != nil {
-		t.Fatalf("expected nil expression")
+	if e := MustParse(""); e != nil {
+		t.Errorf("MustParse(\"\") = %v, want nil", e)
+	}
+}
+
+func TestMustParse(t *testing.T) {
+	t.Parallel()
+
+	e := MustParse("name eq 'John'")
+	if e == nil || e.String() != "(name eq 'John')" {
+		t.Fatalf("MustParse() = %v, want (name eq 'John')", e)
+	}
+}
+
+func TestMustParseInvalidInput(t *testing.T) {
+	t.Parallel()
+
+	defer func() {
+		r := recover()
+
+		err, ok := r.(error)
+		if !ok {
+			t.Fatalf("MustParse() panic = %v, want *ParseError", r)
+		}
+
+		var parseErr *ParseError
+		if !errors.As(err, &parseErr) {
+			t.Fatalf("MustParse() panic = %v, want *ParseError", r)
+		}
+	}()
+
+	MustParse("name eq")
+}
+
+func TestParseWhitespace(t *testing.T) {
+	t.Parallel()
+
+	e, err := Parse("  name   eq   1  ")
+	if err != nil {
+		t.Fatalf("Parse with spaces: %v", err)
+	}
+
+	if got, want := e.String(), "(name eq 1)"; got != want {
+		t.Errorf("expression = %q, want %q", got, want)
+	}
+}
+
+func TestParseRequiresSpacesAroundOperators(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"no space after eq":   "name eq'John'",
+		"no space before eq":  "nameeq 'John'",
+		"no space after and":  "name eq 'John'and surname eq 'Doe'",
+		"no space before and": "name eq 'John' andsurname eq 'Doe'",
+		"no space after not":  "not(name eq 1)",
+	}
+
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			if _, err := Parse(input); err == nil {
+				t.Errorf("Parse(%q) succeeded, want an error", input)
+			}
+		})
+	}
+}
+
+func TestParseRejectsNonSpaceWhitespace(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"using tab as spacing before operator":         "name\teq 1",
+		"using tab as spacing after operator":          "name eq\t1",
+		"using newline as spacing":                     "name eq 1\nand age eq 2",
+		"using carriage return and newline as spacing": "name eq 1\r\nand age eq 2",
+		"using newline at the beginning":               "\nname eq 1",
+	}
+
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := Parse(input)
+			if err == nil {
+				t.Errorf("Parse(%q) succeeded, want an error", input)
+			}
+		})
 	}
 }
 
@@ -114,301 +240,193 @@ func TestParseErrors(t *testing.T) {
 	t.Parallel()
 
 	tests := map[string]struct {
-		description    string
-		expectedErrors []error
+		input string
+		want  ParseError
 	}{
-		"name eq value": {
-			description: "identifier as value",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Ident,
-						Literal:  "value",
-						Position: 8,
-					},
-					Message: "identifier can not be used as value",
-				},
+		"identifier cannot be a value": {
+			input: "name eq value",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message:  "unexpected character 'v'; expected a single quote, 'null', an integer",
+				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
 			},
 		},
-		"(name eq 'John'": {
-			description: "missing closing paren",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.EOF,
-						Literal:  "",
-						Position: 15,
-					},
-					Message: "expected next token to be \")\", got \"\"",
-				},
+		"null cannot use ordering comparison": {
+			input: "name gt null",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message: "'null' cannot be used with comparison operator",
 			},
 		},
-		"@ eq 1": {
-			description: "illegal character",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Illegal,
-						Literal:  "@",
-						Position: 0,
-					},
-					Message: "illegal token \"@\"",
-				},
+		"null comparison in nested expression": {
+			input: "name eq 'José' and (age le null)",
+			want: ParseError{
+				Column: 28, Offset: 28,
+				Message: "'null' cannot be used with comparison operator",
 			},
 		},
-		"name is null": {
-			description: "unknown operator 'is'",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Ident,
-						Literal:  "is",
-						Position: 5,
-					},
-					Message: "expected next token to be an operator, got \"is\"",
-				},
+		"null ordering after spaces": {
+			input: "  age   ge   null",
+			want: ParseError{
+				Column: 14, Offset: 13,
+				Message: "'null' cannot be used with comparison operator",
 			},
 		},
-		"name not null": {
-			description: "unknown operator not",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Not,
-						Literal:  "not",
-						Position: 5,
-					},
-					Message: "expected next token to be an operator, got \"not\"",
-				},
+		"bare value is not an expression": {
+			input: "null",
+			want: ParseError{
+				Column: 5, Offset: 4,
+				Message:  "unexpected end of input",
+				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
-		"1 gt 2": {
-			description: "int as left side",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Int,
-						Literal:  "1",
-						Position: 0,
-					},
-					Message: LeftSideMustBeIdentifier,
-				},
+		"grouped bare value is not an expression": {
+			input: "(null)",
+			want: ParseError{
+				Column: 6, Offset: 5,
+				Message:  "unexpected character ')'",
+				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
-		"'name' eq 'John'": {
-			description: "string in left side",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.String,
-						Literal:  "name",
-						Position: 0,
-					},
-					Message: LeftSideMustBeIdentifier,
-				},
+		"bare null with leading spaces": {
+			input: "  null ",
+			want: ParseError{
+				Column: 7, Offset: 6,
+				Message:  "unexpected character ' '",
+				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
-		"not null": {
-			description: "not null is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Null,
-						Literal:  "null",
-						Position: 4,
-					},
-					Message: "'not' can not be applied to a value",
-				},
+		"left side must be an identifier": {
+			input: "1 gt 2",
+			want: ParseError{
+				Column:   1,
+				Message:  "unexpected character '1'; expected '(', 'not', an identifier, end of input",
+				Expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]", "EOF"},
 			},
 		},
-		"null": {
-			description: "bare null is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Null,
-						Literal:  "null",
-						Position: 0,
-					},
-					Message: "'null' can not be used as a standalone expression",
-				},
+		"string cannot be left side": {
+			input: "'name' eq 'John'",
+			want: ParseError{
+				Column:   1,
+				Message:  `unexpected character '\''; expected '(', 'not', an identifier, end of input`,
+				Expected: []string{`" "`, `"("`, `"not"`, "[A-Za-z_]", "EOF"},
 			},
 		},
-		"(null)": {
-			description: "paren bare null is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Rparen,
-						Literal:  ")",
-						Position: 5,
-					},
-					Message: "grouped value is not a valid expression",
-				},
+		"missing closing parenthesis": {
+			input: "(name eq 1",
+			want: ParseError{
+				Column: 11, Offset: 10,
+				Message:  "unexpected end of input; expected ')', an integer",
+				Expected: []string{`" "`, `")"`, "[0-9]"},
 			},
 		},
-		"null eq name": {
-			description: "null on left is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Null,
-						Literal:  "null",
-						Position: 0,
-					},
-					Message: LeftSideMustBeIdentifier,
-				},
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Ident,
-						Literal:  "name",
-						Position: 8,
-					},
-					Message: "identifier can not be used as value",
-				},
+		"unexpected trailing token": {
+			input: "name eq 1 @",
+			want: ParseError{
+				Column: 11, Offset: 10,
+				Message:  "unexpected character '@'; expected a logical operator ('and' or 'or'), end of input",
+				Expected: []string{`" "`, `"and"`, `"or"`, "EOF"},
 			},
 		},
-		"name gt null": {
-			description: "gt null is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Null,
-						Literal:  "null",
-						Position: 8,
-					},
-					Message: NullCannotBeUsedWithComparison,
-				},
+		"unknown comparison operator": {
+			input: "name is null",
+			want: ParseError{
+				Column: 6, Offset: 5,
+				Message:  "unexpected character 'i'; expected a comparison operator (eq, ne, gt, ge, lt, or le)",
+				Expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`},
 			},
 		},
-		"name ge null": {
-			description: "ge null is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Null,
-						Literal:  "null",
-						Position: 8,
-					},
-					Message: NullCannotBeUsedWithComparison,
-				},
+		"not cannot be used as comparison operator": {
+			input: "name not null",
+			want: ParseError{
+				Column: 6, Offset: 5,
+				Message:  "unexpected character 'n'; expected a comparison operator (eq, ne, gt, ge, lt, or le)",
+				Expected: []string{`" "`, `"eq"`, `"ge"`, `"gt"`, `"le"`, `"lt"`, `"ne"`},
 			},
 		},
-		"name lt null": {
-			description: "lt null is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Null,
-						Literal:  "null",
-						Position: 8,
-					},
-					Message: NullCannotBeUsedWithComparison,
-				},
+		"missing comparison value": {
+			input: "name eq",
+			want: ParseError{
+				Column: 8, Offset: 7,
+				Message:  "unexpected end of input",
+				Expected: []string{`" "`},
 			},
 		},
-		"name le null": {
-			description: "le null is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Null,
-						Literal:  "null",
-						Position: 8,
-					},
-					Message: NullCannotBeUsedWithComparison,
-				},
+		"unterminated string": {
+			input: "name eq 'John",
+			want: ParseError{
+				Column: 14, Offset: 13,
+				Message:  "unexpected end of input; expected a single quote",
+				Expected: []string{`"'"`, `"''"`, "."},
 			},
 		},
-		"name eq not null": {
-			description: "eq not null is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Not,
-						Literal:  "not",
-						Position: 8,
-					},
-					Message: "invalid value token \"not\"",
-				},
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Null,
-						Literal:  "null",
-						Position: 12,
-					},
-					Message: "unexpected token \"null\"",
-				},
+		"not cannot negate a bare value": {
+			input: "not null",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message:  "unexpected end of input",
+				Expected: []string{"[A-Za-z0-9_.-]"},
 			},
 		},
-		"name eq (not null)": {
-			description: "eq (not null) is invalid",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Not,
-						Literal:  "not",
-						Position: 13,
-					},
-					Message: "'not' can not be applied to a value",
-				},
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Not,
-						Literal:  "not",
-						Position: 9,
-					},
-					Message: "right side of comparison must be a value",
-				},
+		"comparison value cannot be an expression": {
+			input: "name eq (not null)",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message:  "unexpected character '('; expected a single quote, 'null', an integer",
+				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
 			},
 		},
-		"n@me eq 'John'": {
-			description: "illegal character in identifier",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Illegal,
-						Literal:  "@",
-						Position: 1,
-					},
-					Message: "illegal token \"@\"",
-				},
+		"illegal character inside identifier": {
+			input: "n@me eq 'John'",
+			want: ParseError{
+				Column: 2, Offset: 1,
+				Message:  "unexpected character '@'",
+				Expected: []string{`" "`, "[A-Za-z0-9_.-]"},
 			},
 		},
-		"name @q 'John'": {
-			description: "illegal character in operator",
-			expectedErrors: []error{
-				UnexpectedTokenError{
-					Token: token.Token{
-						Type:     token.Illegal,
-						Literal:  "@",
-						Position: 5,
-					},
-					Message: "illegal token \"@\"",
-				},
+		"negative integers are unsupported": {
+			input: "name eq -1",
+			want: ParseError{
+				Column: 9, Offset: 8,
+				Message:  "unexpected character '-'; expected a single quote, 'null', an integer",
+				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+			},
+		},
+		"missing right side after and": {
+			input: "name eq 1 and",
+			want: ParseError{
+				Column: 14, Offset: 13,
+				Message:  "unexpected end of input",
+				Expected: []string{`" "`},
+			},
+		},
+		"extra closing parenthesis": {
+			input: "(name eq 1))",
+			want: ParseError{
+				Column: 12, Offset: 11,
+				Message:  "unexpected character ')'; expected end of input",
+				Expected: []string{`" "`, "EOF"},
 			},
 		},
 	}
 
-	for input, tt := range tests {
-		t.Run(input, func(t *testing.T) {
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			p := newParser(lexer.New(input))
-			_ = p.parse()
-
-			if len(p.errors) == 0 {
-				t.Fatalf("expected errors, got none")
+			_, err := Parse(tt.input)
+			if err == nil {
+				t.Fatalf("Parse(%q) succeeded, want an error", tt.input)
 			}
 
-			if len(p.errors) != len(tt.expectedErrors) {
-				t.Fatalf("expected %d errors, got %d", len(tt.expectedErrors), len(p.errors))
+			var parseErr *ParseError
+			if !errors.As(err, &parseErr) {
+				t.Fatalf("error type = %T, want *ParseError", err)
 			}
 
-			for i, err := range p.errors {
-				if err.Error() != tt.expectedErrors[i].Error() {
-					t.Fatalf("expected error at [%d]: %v, got: %v", i, tt.expectedErrors[i], err)
-				}
+			//nolint:testcomments // bug in testcomments
+			if diff := cmp.Diff(tt.want, *parseErr); diff != "" {
+				t.Errorf("ParseError mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}

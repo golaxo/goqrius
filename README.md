@@ -11,7 +11,7 @@ A powerful `filter` query parameter implementation based on [Microsoft API Guide
 and [OData filter][odata-filter]
 for filtering and querying data with expressive syntax.
 
-> [!NOTE]  
+> [!NOTE]
 > This repository only contains the lexer-parser.
 >
 > To check the current data-layer implementations, check [Implementations](#-implementations).
@@ -85,7 +85,7 @@ func validateFilter(input string) error {
         return err
     }
 
-    if err := goqrius.Validate(expr, goqrius.AllowedKeys("name", "age")); err != nil {
+    if err := goqrius.Validate(expr, goqrius.AllowKeys("name", "age")); err != nil {
         var keyErr goqrius.KeyNotAllowedError
         if errors.As(err, &keyErr) {
             fmt.Printf("Disallowed key %q at position %d\n", keyErr.Key, keyErr.Position)
@@ -114,13 +114,51 @@ noNot := func(n goqrius.Expression) error {
 err := goqrius.Validate(expr, noNot)
 ```
 
+## Grammar
+
+The filter-expression grammar is defined in [`grammar.peg`](grammar.peg)
+and generates the parser used by `Parse`. Regenerate the parser after changing
+the PEG grammar with `go generate ./...`.
+
+String values are enclosed in single quotes. Double an apostrophe to include it
+in a value: `name eq 'O''Brien'` parses to the value `O'Brien`. Calling `String`
+on the expression escapes apostrophes in the same way.
+
+At least one space must separate operators from adjacent tokens: comparison
+operators (`eq`, `ne`, `gt`, `ge`, `lt`, `le`) and binary logical operators
+(`and`, `or`) require spaces on both sides, while unary `not` requires a space
+after it.
+
+`Parse` does not impose resource limits. For untrusted filters, use
+`ParseWithLimits` and choose limits appropriate for the application:
+
+```go
+expr, err := goqrius.ParseWithLimits(filter, goqrius.ParseLimits{
+    MaxInputBytes:  4096,
+    MaxExpressions: 100000,
+})
+```
+
+Zero means unlimited for either limit. `MaxInputBytes` counts bytes;
+`MaxExpressions` counts parser operations, not AST nodes, and the number of
+operations required can change when the grammar changes. Exceeding either
+limit returns a `*ParseLimitError`. Limits apply only during parsing; callers
+should also bound downstream processing as appropriate.
+
+Syntax errors are returned as `*ParseError`, with a human-readable `Message`,
+byte `Offset`, and the underlying parser's `Expected` tokens.
+
+Run parser benchmarks with `go test -run '^$' -bench '^BenchmarkParse$' -benchmem`.
+The reported `parser-exprs/op` metric counts parser operations for each input
+and can help calibrate `MaxExpressions`.
+
 ## 🔧 Implementations
 
 GoQrius is designed to be easily integrated into your REST API endpoints.
 By using:
 
 ```go
-filter := "name eq 'John'" // e.g. value retrieved from a query parameter. 
+filter := "name eq 'John'" // e.g. value retrieved from a query parameter.
 e, err := goqrius.Parse(filter)
 if err != nil {
  ...

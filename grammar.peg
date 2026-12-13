@@ -1,0 +1,80 @@
+{
+package goqrius
+
+import "strings"
+
+}
+
+Input <- Spacing expression:OrExpr? Spacing !. {
+	return expression, nil
+}
+
+OrExpr <- first:AndExpr rest:(RequiredSpacing "or" !IdentifierContinue RequiredSpacing right:AndExpr { return right, nil })* {
+	expression := first
+	for _, right := range rest.([]any) {
+		expression = &OrExpr{Left: expression.(Expression), Right: right.(Expression)}
+	}
+	return expression, nil
+}
+
+AndExpr <- first:NotExpr rest:(RequiredSpacing "and" !IdentifierContinue RequiredSpacing right:NotExpr { return right, nil })* {
+	expression := first
+	for _, right := range rest.([]any) {
+		expression = &AndExpr{Left: expression.(Expression), Right: right.(Expression)}
+	}
+	return expression, nil
+}
+
+NotExpr <- "not" !IdentifierContinue RequiredSpacing expression:NotExpr {
+	return &NotExpr{Right: expression.(Expression)}, nil
+} / Primary
+
+Primary <- Filter / Grouped
+
+Grouped <- "(" Spacing expression:OrExpr Spacing ")" {
+	return expression, nil
+}
+
+Filter <- identifier:Identifier RequiredSpacing operator:ComparisonOperator RequiredSpacing value:Value {
+	if _, isNull := value.(*Null); isNull && operator != "eq" && operator != "ne" {
+		nullOffset := len(c.text) - len("null")
+		return nil, &ParseError{
+			Column:  c.pos.col + nullOffset,
+			Offset:  c.pos.offset + nullOffset,
+			Message: "'null' cannot be used with comparison operator",
+		}
+	}
+	return &FilterExpr{
+		Left:     &Identifier{Value: identifier.(string), Position: c.pos.offset},
+		Operator: FilterOperator(operator.(string)),
+		Right:    value.(Value),
+	}, nil
+}
+
+ComparisonOperator <- ("eq" / "ne" / "gt" / "ge" / "lt" / "le") !IdentifierContinue {
+	return string(c.text), nil
+}
+
+Value <- Integer / String / NullValue
+
+Integer <- [0-9]+ {
+	return &IntegerLiteral{Value: string(c.text)}, nil
+}
+
+String <- "'" ("''" / !"'" .)* "'" {
+	return &StringLiteral{Value: strings.ReplaceAll(string(c.text[1:len(c.text)-1]), "''", "'")}, nil
+}
+
+NullValue <- "null" !IdentifierContinue {
+	return &Null{}, nil
+}
+
+Identifier <- !Keyword IdentifierStart IdentifierContinue* {
+	return string(c.text), nil
+}
+
+Keyword <- ("null" / "and" / "or" / "not" / "eq" / "ne" / "gt" / "ge" / "lt" / "le") !IdentifierContinue
+IdentifierStart <- [A-Za-z_]
+IdentifierContinue <- [A-Za-z0-9_.-]
+Spacing <- " "*
+RequiredSpacing <- " "+

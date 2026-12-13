@@ -2,11 +2,16 @@ package goqrius
 
 import (
 	"fmt"
+	"strings"
 )
 
 // FilterOperator is the type of filter operator.
 type FilterOperator string
 
+// NULL is the string representation of a null value in a filter expression.
+const NULL = "null"
+
+// Filter operators, used by the external libraries to compare operators.
 const (
 	// Eq is the equality operator.
 	Eq FilterOperator = "eq"
@@ -134,11 +139,11 @@ func (il *IntegerLiteral) expressionNode() {}
 func (il *IntegerLiteral) valueNode()      {}
 
 // String representation of the node.
-func (n *Null) String() string  { return "null" }
+func (n *Null) String() string  { return NULL }
 func (n *Null) expressionNode() {}
 func (n *Null) valueNode()      {}
 
 // String representation of the node.
-func (sl *StringLiteral) String() string  { return fmt.Sprintf("'%s'", sl.Value) }
+func (sl *StringLiteral) String() string  { return "'" + strings.ReplaceAll(sl.Value, "'", "''") + "'" }
 func (sl *StringLiteral) expressionNode() {}
 func (sl *StringLiteral) valueNode()      {}
