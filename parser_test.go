@@ -424,7 +424,6 @@ func TestParseErrors(t *testing.T) {
 				t.Fatalf("error type = %T, want *ParseError", err)
 			}
 
-			//nolint:testcomments // bug in testcomments
 			if diff := cmp.Diff(tt.want, *parseErr); diff != "" {
 				t.Errorf("ParseError mismatch (-want +got):\n%s", diff)
 			}
