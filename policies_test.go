@@ -166,7 +166,6 @@ func TestValidate(t *testing.T) {
 				t.Fatalf("Validate() = %v (%T), want PolicyError", got, got)
 			}
 
-			//nolint:testcomments // bug
 			if diff := cmp.Diff(tt.want, policyErr.ValidationErrors); diff != "" {
 				t.Errorf("Validate() ValidationErrors mismatch (-want +got):\n%s", diff)
 			}
