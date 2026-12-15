@@ -57,7 +57,7 @@ ComparisonOperator <- ("eq" / "ne" / "gt" / "ge" / "lt" / "le") !IdentifierConti
 
 Value <- Integer / String / NullValue
 
-Integer <- [0-9]+ {
+Integer <- "-"? [0-9]+ {
 	return &IntegerLiteral{Value: string(c.text)}, nil
 }
 

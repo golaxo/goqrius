@@ -125,7 +125,7 @@ func TestParseLongExpressions(t *testing.T) {
 func FuzzParse(f *testing.F) {
 	for _, input := range []string{
 		"", "name eq 'O''Brien'", "name eq 'unterminated", "name eq 1 and",
-		"((name eq null))", "not age gt 10", "\xff", "name eq ''''",
+		"((name eq null))", "not age gt 10", "\xff", "name eq ''''", "temperature lt -10",
 	} {
 		f.Add(input)
 	}
