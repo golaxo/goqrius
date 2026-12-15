@@ -124,6 +124,9 @@ String values are enclosed in single quotes. Double an apostrophe to include it
 in a value: `name eq 'O''Brien'` parses to the value `O'Brien`. Calling `String`
 on the expression escapes apostrophes in the same way.
 
+Integer values can be positive, zero, or negative, such as `temperature lt -10`.
+The optional minus sign must be immediately followed by digits.
+
 At least one space must separate operators from adjacent tokens: comparison
 operators (`eq`, `ne`, `gt`, `ge`, `lt`, `le`) and binary logical operators
 (`and`, `or`) require spaces on both sides, while unary `not` requires a space

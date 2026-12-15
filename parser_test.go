@@ -30,6 +30,10 @@ func TestParseExpressions(t *testing.T) {
 			input:          "age gt 0 and age le 18",
 			expectedString: "((age gt 0) and (age le 18))",
 		},
+		"negative integers in a grouped expression": {
+			input:          "not (temperature lt -10 or temperature ge -1)",
+			expectedString: "(not ((temperature lt -10) or (temperature ge -1)))",
+		},
 		"or has lower precedence than and": {
 			input:          "name eq 'John' or age gt 0 and age le 18",
 			expectedString: "((name eq 'John') or ((age gt 0) and (age le 18)))",
@@ -95,6 +99,77 @@ func TestParseExpressions(t *testing.T) {
 
 			if got := e.String(); got != tt.expectedString {
 				t.Errorf("e.String() = %q, unexpected AST string: want %q", got, tt.expectedString)
+			}
+		})
+	}
+}
+
+func TestParseNegativeIntegers(t *testing.T) {
+	t.Parallel()
+
+	for _, operator := range []FilterOperator{Eq, NotEq, GreaterThan, GreaterThanOrEqual, LessThan, LessThanOrEqual} {
+		for _, value := range []string{"-1", "-0", "-001", "-9223372036854775808", "-999999999999999999999999999999"} {
+			t.Run(string(operator)+"/"+value, func(t *testing.T) {
+				t.Parallel()
+
+				input := "temperature " + string(operator) + " " + value
+
+				expression, err := Parse(input)
+				if err != nil {
+					t.Fatalf("Parse(%q): %v", input, err)
+				}
+
+				filter, ok := expression.(*FilterExpr)
+				if !ok {
+					t.Fatalf("expression type = %T, want *FilterExpr", expression)
+				}
+
+				literal, ok := filter.Right.(*IntegerLiteral)
+				if !ok {
+					t.Fatalf("value type = %T, want *IntegerLiteral", filter.Right)
+				}
+
+				if filter.Operator != operator || literal.Value != value {
+					t.Errorf("filter = %#v, literal value = %q; want operator %q and value %q",
+						filter, literal.Value, operator, value)
+				}
+
+				if got, want := expression.String(), "("+input+")"; got != want {
+					t.Errorf("String() = %q, want %q", got, want)
+				}
+
+				roundTrip, err := Parse(expression.String())
+				if err != nil || roundTrip == nil || roundTrip.String() != expression.String() {
+					t.Errorf("round trip = %v, %v; want %v", roundTrip, err, expression)
+				}
+			})
+		}
+	}
+}
+
+func TestParseRejectsMalformedIntegers(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"minus without digits":   "value eq -",
+		"space after minus":      "value eq - 1",
+		"double minus":           "value eq --1",
+		"plus and minus":         "value eq +-1",
+		"plus sign":              "value eq +1",
+		"decimal":                "value eq -1.5",
+		"exponent":               "value eq -1e2",
+		"minus followed by null": "value eq -null",
+	}
+
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := Parse(input)
+
+			var parseErr *ParseError
+			if !errors.As(err, &parseErr) {
+				t.Errorf("Parse(%q) error = %v, want *ParseError", input, err)
 			}
 		})
 	}
@@ -248,7 +323,7 @@ func TestParseErrors(t *testing.T) {
 			want: ParseError{
 				Column: 9, Offset: 8,
 				Message:  "unexpected character 'v'; expected a single quote, 'null', an integer",
-				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+				Expected: []string{`" "`, `"'"`, `"-"`, `"null"`, "[0-9]"},
 			},
 		},
 		"null cannot use ordering comparison": {
@@ -373,7 +448,7 @@ func TestParseErrors(t *testing.T) {
 			want: ParseError{
 				Column: 9, Offset: 8,
 				Message:  "unexpected character '('; expected a single quote, 'null', an integer",
-				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+				Expected: []string{`" "`, `"'"`, `"-"`, `"null"`, "[0-9]"},
 			},
 		},
 		"illegal character inside identifier": {
@@ -384,12 +459,12 @@ func TestParseErrors(t *testing.T) {
 				Expected: []string{`" "`, "[A-Za-z0-9_.-]"},
 			},
 		},
-		"negative integers are unsupported": {
-			input: "name eq -1",
+		"minus sign requires digits": {
+			input: "name eq -",
 			want: ParseError{
-				Column: 9, Offset: 8,
-				Message:  "unexpected character '-'; expected a single quote, 'null', an integer",
-				Expected: []string{`" "`, `"'"`, `"null"`, "[0-9]"},
+				Column: 10, Offset: 9,
+				Message:  "unexpected end of input; expected an integer",
+				Expected: []string{"[0-9]"},
 			},
 		},
 		"missing right side after and": {
