@@ -5,7 +5,7 @@
 [![PR checks](https://github.com/golaxo/goqrius/actions/workflows/pr-checks.yml/badge.svg)](https://github.com/golaxo/goqrius/actions/workflows/pr-checks.yml)
 
 > [!WARNING]
-> GoQrius is under heavy development.
+> GoQrius API may change before the first major release.
 
 A powerful `filter` query parameter implementation based on [Microsoft API Guidelines][api-guidelines]
 and [OData filter][odata-filter]
